@@ -17,7 +17,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libgl1-mesa-dri libmtdev1 libsdl2-2.0-0
-          pip install "kivy[base]==2.3.0"
+          pip install "kivy[base]==2.3.0" pillow
       - name: Click through the whole app
         run: timeout 900 xvfb-run -a -s "-screen 0 540x1170x24" python tests/smoke.py 2>&1 | grep -v "^\[DEBUG" | tail -400
       - name: Keep screenshots
@@ -25,4 +25,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: smoke-shots
-          path: shots/*.png
+          path: shots/*.jpg

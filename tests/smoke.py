@@ -80,7 +80,12 @@ def press_all(w, skip=("<", "x")):
 
 def shot(name):
     try:
-        Window.screenshot(name="shots/" + name.replace(" ", "_") + "{:02d}.png")
+        from kivy.graphics.opengl import GL_RGBA, GL_UNSIGNED_BYTE, glReadPixels
+        from PIL import Image as PI
+        w, h = Window.size
+        data = glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE)
+        PI.frombytes("RGBA", (w, h), data).transpose(PI.FLIP_TOP_BOTTOM).convert("RGB").save(
+            "shots/" + name.replace(" ", "_") + ".jpg", quality=80)
     except Exception:
         print("screenshot failed " + traceback.format_exc(), flush=True)
 
