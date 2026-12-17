@@ -386,7 +386,9 @@ class RoomScreen(Screen):
                             ("game_slot", "Lucky 777", games2.slot_game),
                             ("game_greedy", "Greedy", games3.greedy2),
                             ("game_dragon", "Dragon Tiger", games3.dragon_tiger),
-                            ("game_wheel", "Lucky Wheel", wheel_game)):
+                            ("game_wheel", "Lucky Wheel", wheel_game),
+                            ("game_race", "Speed Race", race_game),
+                            ("game_football", "Penalty Kick", football_game)):
             t = Tile(A + pic + ".png", nm, img=dp(54), size=12)
             t.bind(on_release=lambda *a, f=fn: (mv.dismiss(), f()))
             g.add_widget(t)
