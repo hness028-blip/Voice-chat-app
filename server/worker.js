@@ -24,6 +24,13 @@ function json(data, status = 200) {
   });
 }
 
+// The name "ShutUp" (in any spelling trick) belongs only to the owner's ID.
+function normName(s) {
+  return String(s || "").toLowerCase().replace(/[0@]/g, "o").replace(/[1!|]/g, "i")
+    .replace(/3/g, "e").replace(/[$5]/g, "s").replace(/[^a-z]/g, "");
+}
+function reservedName(name) { return normName(name).includes("shutup"); }
+
 async function getSettings(env) {
   const s = await env.VC_KV.get("settings", "json");
   return Object.assign({}, DEFAULTS, s || {});
@@ -49,7 +56,13 @@ export default {
       const u = (await env.VC_KV.get(key, "json")) || { created: Date.now(), grant: 0 };
       const add = u.grant || 0;
       const take = u.take || 0;
-      u.name = String(body.name || u.name || "").slice(0, 30);
+      let nm = String(body.name || u.name || "").slice(0, 30);
+      let denied = false;
+      if (reservedName(nm)) {
+        const owner = await env.VC_KV.get("owner");
+        if (owner !== uid) { nm = "Guest" + uid.slice(-4); denied = true; }
+      }
+      u.name = nm;
       u.svip = body.svip || 0;
       u.last = Date.now();
       u.grant = 0;
@@ -62,8 +75,52 @@ export default {
       return json({
         blocked: !!u.blocked, reason: u.reason || "", add_coins: add, take_coins: take,
         settings: { win_rate: s.win_rate, lucky_backup: s.lucky_backup },
-        app_off: !!s.app_off, notice: s.notice || "",
+        app_off: !!s.app_off, notice: s.notice || "", name_denied: denied, name: nm,
       });
+    }
+
+    // ---------- follow + messages (without a follow only 1 message can be sent) ----------
+    if (p === "/vc/follow") {
+      const a = String(body.uid || "").slice(0, 20), b = String(body.target || "").slice(0, 20);
+      if (!a || !b || a === b) return json({ ok: false, error: "ID galat" }, 400);
+      if (body.on === false) await env.VC_KV.delete("fol:" + a + ":" + b);
+      else await env.VC_KV.put("fol:" + a + ":" + b, "1");
+      return json({ ok: true, following: body.on !== false });
+    }
+    if (p === "/vc/following") {
+      const f = await env.VC_KV.get("fol:" + String(body.uid) + ":" + String(body.target));
+      return json({ following: !!f });
+    }
+    if (p === "/vc/dm/send") {
+      const from = String(body.from || "").slice(0, 20), to = String(body.to || "").slice(0, 20);
+      const text = String(body.text || "").trim().slice(0, 300);
+      if (!from || !to || from === to || !text) return json({ ok: false, error: "ID ya message galat" });
+      const me = await env.VC_KV.get("user:" + from, "json");
+      if (me && me.blocked) return json({ ok: false, error: "Aap ki ID block hai" });
+      const dest = await env.VC_KV.get("user:" + to, "json");
+      if (!dest) return json({ ok: false, error: "Ye ID nahi mili" });
+      const following = await env.VC_KV.get("fol:" + from + ":" + to);
+      if (!following) {
+        const ck = "dmc:" + from + ":" + to;
+        const n = parseInt((await env.VC_KV.get(ck)) || "0", 10);
+        if (n >= 1) return json({ ok: false, error: "Bina follow ke sirf 1 message ja sakta hai. Pehle Follow karein." });
+        await env.VC_KV.put(ck, String(n + 1));
+      }
+      const t = Date.now();
+      await env.VC_KV.put("dm:" + to + ":" + String(t).padStart(15, "0") + ":" + from,
+        JSON.stringify({ from, from_name: (me && me.name) || "", text, time: t }),
+        { expirationTtl: 30 * 24 * 3600 });
+      return json({ ok: true });
+    }
+    if (p === "/vc/dm/inbox") {
+      const uid = String(body.uid || "").slice(0, 20);
+      const r = await env.VC_KV.list({ prefix: "dm:" + uid + ":", limit: 100 });
+      const out = [];
+      for (const k of r.keys.slice(-40)) {
+        const v = await env.VC_KV.get(k.name, "json");
+        if (v) out.push(v);
+      }
+      return json(out.reverse());
     }
 
     if (p === "/vc/token") {
@@ -113,6 +170,10 @@ export default {
         } while (cursor && out.length < 500);
         out.sort((a, b) => (b.last || 0) - (a.last || 0));
         return json(out);
+      }
+      if (what === "claim_owner") {
+        await env.VC_KV.put("owner", String(body.uid || ""));
+        return json({ ok: true });
       }
       if (what === "block" || what === "unblock") {
         const key = "user:" + body.uid;

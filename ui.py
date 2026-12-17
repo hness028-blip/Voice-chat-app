@@ -72,12 +72,16 @@ def hexc(c):
     return "%02x%02x%02x" % tuple(int(v * 255) for v in c[:3])
 
 
-def round_bg(widget, color, radius=dp(18), shadow=False, line=None):
+def round_bg(widget, color, radius=dp(18), shadow=False, line=None, depth=False):
     """Give any widget a rounded colored background (and optional soft shadow)."""
     with widget.canvas.before:
         if shadow:
             sc = Color(0.45, 0.35, 0.55, 0.08)
             sr = RoundedRectangle(radius=[radius])
+        if depth:                                  # 3D: a darker edge under the button
+            base = rgba(color) if len(color) == 3 else color
+            dc = Color(base[0] * 0.55, base[1] * 0.55, base[2] * 0.55, base[3] if len(base) > 3 else 1)
+            dr = RoundedRectangle(radius=[radius])
         col = Color(*rgba(color) if len(color) == 3 else color)
         rr = RoundedRectangle(radius=[radius])
         Color(1, 1, 1, 0.10)                       # shine on the top half
@@ -88,6 +92,9 @@ def round_bg(widget, color, radius=dp(18), shadow=False, line=None):
 
     def upd(*a):
         rr.pos, rr.size = widget.pos, widget.size
+        if depth:
+            dr.pos = (widget.x, widget.y - dp(3.5))
+            dr.size = widget.size
         hl.pos = (widget.x, widget.y + widget.height * 0.5)
         hl.size = (widget.width, widget.height * 0.5)
         if shadow:
@@ -134,7 +141,7 @@ class Btn(ButtonBehavior, Label):
         super().__init__(text=text, font_size=sp(size), bold=True, markup=True,
                          color=rgba(text_color or C.white), halign="center", valign="middle", **kw)
         self.bind(size=lambda *a: setattr(self, "text_size", self.size))
-        self._col = round_bg(self, color or C.main, radius)
+        self._col = round_bg(self, color or C.main, radius, depth=True)
 
     def on_press(self):
         self.opacity = 0.7

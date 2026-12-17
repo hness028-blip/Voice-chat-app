@@ -91,38 +91,96 @@ def sheet(title, height=0.72):
 # =====================================================================
 #  ROOM
 # =====================================================================
+class _GlowProxy:
+    """seat.ring._c.rgba = colour  ->  coloured glow behind the seat; green = speaking."""
+
+    def __init__(self, seat, color):
+        self.seat, self.c = seat, color
+
+    @property
+    def rgba(self):
+        return self.c.rgba
+
+    @rgba.setter
+    def rgba(self, v):
+        v = tuple(v)
+        speaking = all(abs(v[i] - C.mint[i]) < 0.02 for i in range(3))   # mint = talking
+        self.c.rgba = (v[0], v[1], v[2], 0.0 if self.seat.user is None else 0.55)
+        self.seat.speak(speaking and self.seat.user is not None)
+
+
 class Seat(BoxLayout):
+    """One fixed mic seat: 3D disc with gold bevel, chair icon, number, heart pill.
+    Everything is centred by layout (pos_hint), so seats never drift or overlap."""
+
     def __init__(self, room, n, **kw):
-        super().__init__(orientation="vertical", size_hint_y=None, height=dp(96),
+        super().__init__(orientation="vertical", size_hint_y=None, height=dp(104),
                          spacing=dp(1), **kw)
         self.room, self.n, self.user, self.hearts = room, n, None, 0
-        self.holder = FloatLayout(size_hint_y=None, height=dp(62))
-        self.ring = Dot(C.soft, size_hint=(None, None), size=(dp(60), dp(60)))
-        self.pic = Image(source=A + "seat.png", size_hint=(None, None), size=(dp(44), dp(44)))
+        self.speaking = False
+        self.holder = FloatLayout(size_hint_y=None, height=dp(68))
+        mid = {"center_x": 0.5, "center_y": 0.5}
+        self.floor = Dot((0, 0, 0, 0.38), size_hint=(None, None), size=(dp(50), dp(9)),
+                         pos_hint={"center_x": 0.5, "center_y": 0.07})
+        self.ring = Dot(C.soft, size_hint=(None, None), size=(dp(76), dp(76)), pos_hint=mid)
+        self.ring._c = _GlowProxy(self, self.ring._c)
+        self.ring._c.rgba = (1, 1, 1, 0)
+        self.wave = Image(source=A + "ring_wave.png", size_hint=(None, None),
+                          size=(dp(64), dp(64)), pos_hint=mid, opacity=0)
+        self.disc = Image(source=self._skin(False), size_hint=(None, None),
+                          size=(dp(62), dp(62)), pos_hint={"center_x": 0.5, "center_y": 0.55})
+        self.pic = Image(source=A + "seat_gold.png", size_hint=(None, None),
+                         size=(dp(32), dp(32)), pos_hint={"center_x": 0.5, "center_y": 0.55})
         self.emo = Image(source=A + "emo_smile.png", size_hint=(None, None),
-                         size=(dp(42), dp(42)), opacity=0)
+                         size=(dp(42), dp(42)), opacity=0,
+                         pos_hint={"center_x": 0.82, "center_y": 0.85})
         self.frame = Image(source=A + "frame_silver.png", size_hint=(None, None),
-                           size=(dp(86), dp(86)), opacity=0)
+                           size=(dp(86), dp(86)), opacity=0, pos_hint=mid)
         self.halo = SpinImage(source=A + "halo.png", size_hint=(None, None),
-                              size=(dp(76), dp(76)), opacity=0)
-        for w in (self.halo, self.ring, self.pic, self.frame, self.emo):
+                              size=(dp(80), dp(80)), opacity=0, pos_hint=mid)
+        for w in (self.floor, self.ring, self.halo, self.wave, self.disc, self.pic,
+                  self.frame, self.emo):
             self.holder.add_widget(w)
-        self.holder.bind(pos=self._place, size=self._place)
         self.add_widget(self.holder)
         self.name = Text(str(n), 11, C.white, halign="center", wrap=False,
                          size_hint_y=None, height=dp(15), shorten=True)
         self.add_widget(self.name)
-        self.heart = Text("[color=ffd36b]<3[/color] 0", 10, C.white, halign="center", wrap=False,
-                          size_hint_y=None, height=dp(14))
-        self.add_widget(self.heart)
+        pill = FloatLayout(size_hint_y=None, height=dp(17))
+        self.pill = BoxLayout(size_hint=(None, None), size=(dp(46), dp(16)), spacing=dp(2),
+                              padding=(dp(5), 0), pos_hint={"center_x": 0.5, "center_y": 0.5})
+        round_bg(self.pill, (0.08, 0.06, 0.16, 0.85), dp(8))
+        self.pill.add_widget(Image(source=A + "heart_pink.png", size_hint=(None, 1),
+                                   width=dp(11)))
+        self.heart = Text("0", 10, C.white, halign="left", wrap=False)
+        self.pill.add_widget(self.heart)
+        pill.add_widget(self.pill)
+        self.add_widget(pill)
 
-    def _place(self, *a):
-        cx, cy = self.holder.center
-        self.ring.center = (cx, cy)
-        self.pic.center = (cx, cy)
-        self.frame.center = (cx, cy)
-        self.halo.center = (cx, cy)
-        self.emo.center = (cx + dp(18), cy + dp(14))
+    def _skin(self, on):
+        sk = app().store.d.get("seat_skin", "gold")
+        return A + "seatskin_%s%s.png" % (sk, "_on" if on else "")
+
+    def refresh_skin(self):
+        self.disc.source = self._skin(self.user is not None)
+
+    def _place(self, *a):          # kept for older callers; layout does the centring now
+        pass
+
+    def speak(self, on):
+        """Glowing waves spread out from a seat while its owner talks."""
+        if on == self.speaking:
+            return
+        self.speaking = on
+        Animation.cancel_all(self.wave)
+        if on:
+            self.wave.size = (dp(62), dp(62))
+            self.wave.opacity = 0.9
+            a = Animation(size=(dp(96), dp(96)), opacity=0, d=0.9, t="out_quad") + \
+                Animation(size=(dp(62), dp(62)), opacity=0.9, d=0.01)
+            a.repeat = True
+            a.start(self.wave)
+        else:
+            self.wave.opacity = 0
 
     # A seat changes only on a real tap that started AND ended on this seat
     # (scrolling the room or a touch that slides from elsewhere does nothing).
@@ -143,16 +201,18 @@ class Seat(BoxLayout):
     def set_user(self, user, svip=0, me=False):
         self.user = user
         if user is None:
-            self.pic.source = A + "seat.png"
-            self.pic.size = (dp(44), dp(44))
-            self.ring._c.rgba = rgba(C.soft)
+            self.pic.source = A + "seat_gold.png"
+            self.pic.size = (dp(32), dp(32))
+            self.ring._c.rgba = (1, 1, 1, 0)
             self.name.text = str(self.n)
             self.frame.opacity = 0
             self.halo.opacity = 0
+            self.speak(False)
         else:
             self.halo.opacity = 0.9 if svip >= 1 else 0
-            self.pic.source = A + "avatar.png"
-            self.pic.size = (dp(54), dp(54))
+            self.pic.source = A + (app().store.d.get("avatar", "avatar.png") if me
+                                   else "avatar.png")
+            self.pic.size = (dp(52), dp(52))
             self.ring._c.rgba = rgba(C.gold if svip >= 1 else (C.main if me else C.two))
             self.name.text = ("[b]%s[/b]" % user) if me else user
             fr = app().store.d.get("frame", "") if me else ""
@@ -162,21 +222,19 @@ class Seat(BoxLayout):
                 self.pic.size = (dp(46), dp(46))
             else:
                 self.frame.opacity = 0
-        self._place()
+        self.refresh_skin()
 
     def add_hearts(self, n):
         self.hearts += n
-        self.heart.text = "[color=ffd36b]<3[/color] %s" % fmt(self.hearts)
+        self.heart.text = fmt(self.hearts)
 
     def show_emoji(self, e):
         self.emo.source = e if e.endswith(".png") else A + "emo_%s.png" % e
         Animation.cancel_all(self.emo)
         self.emo.opacity = 1
         self.emo.size = (dp(10), dp(10))
-        self._place()
         a = Animation(size=(dp(46), dp(46)), d=0.35, t="out_back") + \
             Animation(d=2.0) + Animation(opacity=0, d=0.4)
-        a.bind(on_progress=lambda *x: self._place())
         a.start(self.emo)
 
 
@@ -186,7 +244,7 @@ class RoomScreen(Screen):
         with self.canvas.before:
             from kivy.graphics import Color as _C, Rectangle as _R
             _C(1, 1, 1, 1)
-            self._bg = _R(source=A + "room_bg.jpg")
+            self._bg = _R(source=A + "room_moon.jpg")
         self.bind(pos=lambda *a: setattr(self._bg, "pos", self.pos),
                   size=lambda *a: setattr(self._bg, "size", self.size))
         self.fx = FloatLayout()
@@ -275,17 +333,21 @@ class RoomScreen(Screen):
         top.add_widget(seats_btn)
         b.add_widget(top)
 
-        grid = GridLayout(cols=5, spacing=(dp(4), dp(2)), padding=(0, dp(4)))
+        rows = (self.nseats + 4) // 5
+        grid = GridLayout(cols=5, spacing=(0, dp(2)), padding=(0, dp(4)),
+                          size_hint_y=None, height=dp(106) * rows + dp(8))
         self.seats = []
         for i in range(self.nseats):
             st = Seat(self, i + 1)
             self.seats.append(st)
             grid.add_widget(st)
-        sv = scroll(grid)
-        sv.size_hint_y = None
-        rows = (self.nseats + 4) // 5
-        sv.height = min(dp(98) * rows + dp(8), Window.height * 0.42)
-        b.add_widget(sv)
+        if rows <= 3:                      # 15 seats: fixed in place, nothing moves
+            b.add_widget(grid)
+        else:                              # more seats: only up/down scrolling
+            sv = ScrollView(do_scroll_x=False, bar_width=0, size_hint_y=None,
+                            height=min(grid.height, Window.height * 0.42))
+            sv.add_widget(grid)
+            b.add_widget(sv)
         free = list(range(1, self.nseats))
         random.shuffle(free)
         if not self.real_voice():              # no real voice here: show demo people
@@ -412,7 +474,7 @@ class RoomScreen(Screen):
         room_ui.refresh_mic(self)
 
     def open_profile(self, seat):
-        mv, box = sheet(seat.user, 0.42)
+        mv, box = sheet(seat.user, 0.6)
         row = BoxLayout(size_hint_y=None, height=dp(80), spacing=dp(10))
         row.add_widget(Image(source=A + "avatar.png", size_hint_x=None, width=dp(70)))
         row.add_widget(Text("[b]%s[/b]\nSeat %d   |   <3 %s" % (seat.user, seat.n, fmt(seat.hearts)),
@@ -421,6 +483,22 @@ class RoomScreen(Screen):
         g = Btn("Gift bhejo", C.main)
         g.bind(on_release=lambda *a: (mv.dismiss(), self.open_gifts(seat)))
         box.add_widget(g)
+        tid = str(getattr(seat, "uid", "") or "")
+        if tid and tid != str(app().store["uid"]):
+            fl = tid in app().store.d.get("following", [])
+            fb = Btn("Unfollow" if fl else "Follow", C.two)
+
+            def do_follow(*a):
+                on = tid not in app().store.d.get("following", [])
+                _bg_call(lambda: app().store.follow(tid, on),
+                         lambda r, e: (toast("Follow ho gaya" if on else "Unfollow ho gaya", C.mint)
+                                       if r and r.get("ok") else toast("Server nahi mila", C.red)))
+                fb.text = "Unfollow" if on else "Follow"
+            fb.bind(on_release=do_follow)
+            box.add_widget(fb)
+            mb = Btn("Message bhejo", C.main)
+            mb.bind(on_release=lambda *a: (mv.dismiss(), room_ui.open_inbox(self, tid)))
+            box.add_widget(mb)
         if self.is_owner():
             k = Btn("Mic se utaro (sirf owner)", C.two)
             k.bind(on_release=lambda *a: (mv.dismiss(), self.remove_from_mic(seat)))
@@ -647,48 +725,21 @@ class RoomScreen(Screen):
         Clock.schedule_interval(step, 1 / 12.0)
 
     def play_gift(self, pic, n, price, won):
-        """Gift effect: pops out with a bounce, turns a little, sparkles, floats away."""
+        """3D gift: pops up, turns around with real thickness, light rays, floor shadow,
+        sparkles and (for big or lucky wins) a coin shower."""
+        import fx3d
         W, H = Window.size
         big = price >= 999
-        sz = dp(260) if big else dp(170)
-        glow = Dot((C.gold[0], C.gold[1], C.gold[2], 0.35), size_hint=(None, None), size=(1, 1))
-        glow.center = (W / 2, H * 0.55)
-        shadow_dot = Dot((0.3, 0.2, 0.4, 0.18), size_hint=(None, None), size=(sz * 0.6, dp(18)))
-        shadow_dot.center = (W / 2, H * 0.55 - sz * 0.55)
-        shadow_dot.opacity = 0
-        img = SpinImage(source=A + pic + ".png", size_hint=(None, None), size=(sz, sz),
-                        fit_mode="contain")
-        img.center = (W / 2, H * 0.55)
-        img.zoom, img.angle = 0.05, -25
-        for w in (glow, shadow_dot, img):
-            self.fx.add_widget(w)
-
-        ga = Animation(size=(sz * 1.5, sz * 1.5), d=0.5, t="out_quad")
-        ga.bind(on_progress=lambda *a: setattr(glow, "center", (W / 2, H * 0.55)))
-        ga.start(glow)
-        Animation(opacity=1, d=0.4).start(shadow_dot)
-        pop = (Animation(zoom=1.15, angle=8, d=0.45, t="out_back") +
-               Animation(zoom=1.0, angle=0, d=0.25, t="in_out_sine") +
-               Animation(zoom=1.06, d=0.35, t="in_out_sine") +
-               Animation(zoom=1.0, d=0.35, t="in_out_sine"))
-        if big:
-            pop += Animation(angle=360, d=0.8, t="in_out_cubic")
-        pop += Animation(d=0.4) + Animation(y=H, zoom=0.4, opacity=0, d=0.7, t="in_quad")
-        pop.start(img)
-
-        cols = [C.main, C.two, C.gold, C.mint, (1, 1, 1)]
-        for i in range(26 if big else 14):
-            d = Dot(random.choice(cols), size_hint=(None, None), size=(dp(9), dp(9)))
-            d.center = (W / 2, H * 0.55)
-            self.fx.add_widget(d)
-            ang = random.uniform(0, 6.283)
-            dist = random.uniform(sz * 0.6, sz * 1.3)
-            import math
-            tx, ty = W / 2 + math.cos(ang) * dist, H * 0.55 + math.sin(ang) * dist
-            a = Animation(center_x=tx, center_y=ty, d=0.9, t="out_quad") & \
-                Animation(opacity=0, d=1.1, t="in_quad")
-            a.bind(on_complete=lambda an, w: self.fx.remove_widget(w))
-            Clock.schedule_once(lambda dt, a=a, d=d: a.start(d), 0.25 + random.random() * 0.2)
+        sz = dp(260) if big else dp(180)
+        ctr = (W / 2, H * 0.55)
+        fx3d.rays(self.fx, ctr, sz * 2.2)
+        fx3d.floor_shadow(self.fx, ctr, sz)
+        g = fx3d.gift3d(self.fx, A + pic + ".png", sz, ctr, thickness=7 if big else 5,
+                        spins=2.0 if big else 1.0, big=big)
+        fx3d.sparkle_burst(self.fx, ctr, sz, [C.main, C.two, C.gold, C.mint, (1, 1, 1)],
+                           30 if big else 16)
+        if won or big:
+            fx3d.coin_shower(self.fx, W, H, 36 if won else 22)
 
         label = "x%d" % n if n > 1 else ""
         if won:
@@ -699,16 +750,9 @@ class RoomScreen(Screen):
                      outline_color=(1, 1, 1, 1))
             t.pos = (0, H * 0.55 - sz * 0.8)
             self.fx.add_widget(t)
-            (Animation(d=1.6) + Animation(opacity=0, d=0.4)).start(t)
-            Clock.schedule_once(lambda dt: self.fx.remove_widget(t), 2.2)
-
-        def clean(dt):
-            for w in (glow, shadow_dot, img):
-                if w.parent:
-                    self.fx.remove_widget(w)
-        Clock.schedule_once(lambda dt: Animation(opacity=0, d=0.4).start(glow), 1.6)
-        Clock.schedule_once(lambda dt: Animation(opacity=0, d=0.4).start(shadow_dot), 1.6)
-        Clock.schedule_once(clean, 4.2)
+            (Animation(d=2.4) + Animation(opacity=0, d=0.4)).start(t)
+            Clock.schedule_once(lambda dt: t.parent and self.fx.remove_widget(t), 3.2)
+        Clock.schedule_once(lambda dt: g.parent and self.fx.remove_widget(g), 4.4)
 
 
 # =====================================================================
@@ -904,7 +948,7 @@ class MeTab(BoxLayout):
         av = FloatLayout(size_hint_x=None, width=dp(96))
         ring = Dot(C.gold if s.has("Avatar frame") else C.soft, size_hint=(None, None),
                    size=(dp(88), dp(88)))
-        pic = Image(source=A + "avatar.png", size_hint=(None, None), size=(dp(76), dp(76)))
+        pic = Image(source=A + app().store.d.get("avatar", "avatar.png"), size_hint=(None, None), size=(dp(76), dp(76)))
         av.add_widget(ring)
         av.add_widget(pic)
         frm = None
@@ -974,6 +1018,9 @@ class MeTab(BoxLayout):
             stats.add_widget(b)
         col.add_widget(stats)
 
+        cb2 = Btn("Customize: background, seat, picture", C.two, size=14, height=dp(46))
+        cb2.bind(on_release=lambda *a: app().open_named("custom"))
+        col.add_widget(cb2)
         ob = Btn("Owner Panel (sirf malik)", (0.55, 0.12, 0.2), size=14, height=dp(46))
         ob.bind(on_release=lambda *a: app().open_named("owner"))
         col.add_widget(ob)
@@ -1001,6 +1048,10 @@ class MeTab(BoxLayout):
 
     def save_name(self):
         nm = self.name_in.text.strip()[:16]
+        from data import is_reserved_name
+        if nm and is_reserved_name(nm) and not app().store.d.get("owner_ok"):
+            toast("Ye naam sirf app ke malik ke liye hai", C.red)
+            return
         if nm:
             app().store["name"] = nm
             toast("Naam save ho gaya", C.mint)
@@ -1067,6 +1118,56 @@ def build_svip(col):
     col.add_widget(g)
 
 
+def build_custom(col):
+    """Customize: room backgrounds, seat style and profile picture (saved on the phone)."""
+    s = app().store
+    import room_ui
+    sections = []
+
+    def section(title, key, items, cols, tile_h, fit):
+        col.add_widget(Text("[b]%s[/b]" % title, 17, size_hint_y=None, height=dp(28)))
+        rows = (len(items) + cols - 1) // cols
+        g = GridLayout(cols=cols, spacing=dp(8), size_hint_y=None, height=rows * (tile_h + dp(8)))
+        col.add_widget(g)
+        sections.append((g, key, items, tile_h, fit))
+
+    def draw(g, key, items, tile_h, fit):
+        g.clear_widgets()
+        cur = s.d.get(key)
+        for val, label, src in items:
+            t = Tile(src, label, img=tile_h - dp(26), size=11,
+                     color=(C.main if cur == val else C.card), size_hint_y=None, height=tile_h)
+            t.image.fit_mode = fit
+
+            def pick(*a, val=val):
+                s.d[key] = val
+                s.save()
+                if key == "wallpaper":
+                    room_ui.apply_wallpaper(app().room)
+                if key == "seat_skin":
+                    for st in getattr(app().room, "seats", []):
+                        st.refresh_skin()
+                toast("Save ho gaya", C.mint)
+                for sec in sections:
+                    draw(*sec)
+            t.bind(on_release=pick)
+            g.add_widget(t)
+
+    walls = [(w, w.split(".")[0].replace("bg_", "").replace("room_", "").title(), A + w)
+             for w in room_ui.WALLPAPERS]
+    section("Room background", "wallpaper", walls, 3, dp(150), "cover")
+    skins = [(k, k.title(), A + "seatskin_%s.png" % k) for k in ("gold", "ice", "ruby", "emerald", "purple")]
+    section("Seat style", "seat_skin", skins, 5, dp(86), "contain")
+    avs = [("avatar.png", "Default", A + "avatar.png")] + \
+          [("av_%d.png" % i, "Pic %d" % i, A + "av_%d.png" % i) for i in range(1, 9)]
+    section("Meri picture", "avatar", avs, 3, dp(100), "contain")
+    fr = Btn("Frames (mic ka frame)", C.two)
+    fr.bind(on_release=lambda *a: app().open_named("frames"))
+    col.add_widget(fr)
+    for sec in sections:
+        draw(*sec)
+
+
 def build_frames(col):
     s = app().store
     lv = s.svip()
@@ -1126,9 +1227,22 @@ def _bg_call(fn, done):
     threading.Thread(target=run, daemon=True).start()
 
 
+def claim_owner():
+    """With the right admin password this ID becomes THE owner (only it may use the name ShutUp)."""
+    s = app().store
+
+    def done(r, err):
+        if not err and r and r.get("ok"):
+            s.d["owner_ok"] = True
+            s.save()
+    _bg_call(lambda: s.admin_call("claim_owner", {"uid": s["uid"]}), done)
+
+
 def build_owner(col):
     """The owner controls everything from inside the app (same as the web panel)."""
     s = app().store
+    if s.d.get("admin_pass") and not s.d.get("owner_ok"):
+        claim_owner()
     if not s.d.get("admin_pass"):
         col.add_widget(Text("Admin password daalein (wahi jo Cloudflare mein ADMIN_PASS hai).",
                             13, C.sub, size_hint_y=None))
@@ -1148,6 +1262,7 @@ def build_owner(col):
                     toast("Password galat ya server nahi mila", C.red)
                 else:
                     s.save()
+                    claim_owner()
                     app().open_named("owner")
             _bg_call(lambda: s.admin_call("settings"), done)
         go.bind(on_release=check)
@@ -1713,6 +1828,10 @@ class VoiceChatApp(App):
             self.store["coins"] = max(0, self.store["coins"] - take)
             toast("-%s coins admin ne wapas liye" % fmt(take), C.red)
             self.refresh()
+        if r.get("name_denied") and r.get("name"):
+            self.store["name"] = r["name"]
+            toast("ShutUp naam sirf malik ka hai - aap ka naam badal diya", C.red)
+            self.refresh()
         if r.get("blocked"):
             self.lock("Aap ki ID block hai.\n" + (r.get("reason") or ""))
         elif r.get("app_off"):
@@ -1767,6 +1886,7 @@ class VoiceChatApp(App):
             return
         builders = {"svip": ("SVIP", build_svip), "wallet": ("Wallet", build_wallet),
                     "tasks": ("Daily Tasks", build_tasks), "frames": ("Frames", build_frames),
+                    "custom": ("Customize", build_custom),
                     "owner": ("Owner Panel", build_owner)}
         title, fn = builders[which]
         if self.sm.has_screen(which):

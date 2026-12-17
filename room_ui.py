@@ -16,7 +16,9 @@ from kivy.uix.textinput import TextInput
 
 M = None            # main module, set by main.py
 
-WALLPAPERS = ["room_bg.jpg", "bg_palace.jpg", "bg_jungle.jpg", "bg_dragon.jpg", "bg_stadium.jpg"]
+WALLPAPERS = ["room_moon.jpg", "bg_sunset.jpg", "bg_aurora.jpg", "bg_galaxy.jpg", "bg_city.jpg",
+              "bg_forest.jpg", "room_bg.jpg", "bg_palace.jpg", "bg_jungle.jpg", "bg_dragon.jpg",
+              "bg_stadium.jpg"]
 
 
 class IconBtn(ButtonBehavior, Image):
@@ -192,7 +194,7 @@ def paint_locks(room):
     lst = locked(room)
     for st in getattr(room, "seats", []):
         if st.user is None:
-            st.pic.source = M.A + ("ic_lock.png" if st.n in lst else "seat.png")
+            st.pic.source = M.A + ("ic_lock.png" if st.n in lst else "seat_gold.png")
 
 
 def invite(room):
@@ -481,11 +483,57 @@ def blacklist(room):
     mv.open()
 
 
-def open_inbox(room):
+def open_inbox(room, to_uid=""):
+    """Messages: inbox + send. Without a follow only ONE message can be sent to a person."""
     s = M.app().store
-    mv, box = M.sheet("Messages", 0.5)
-    note = s.d.get("notice") or "Koi naya paigham nahi."
-    box.add_widget(M.Text("[b]Owner notice[/b]\n%s" % note, 14, size_hint_y=None, height=dp(80)))
-    box.add_widget(M.Text("Room ID: %s   |   Aap ki ID: %s" % (room.rid, s["uid"]), 13, M.C.sub,
-                          size_hint_y=None, height=dp(30)))
+    mv, box = M.sheet("Messages", 0.78)
+    note = s.d.get("notice")
+    if note:
+        box.add_widget(M.Text("[b]Owner notice[/b]  %s" % note, 13, size_hint_y=None, height=dp(40)))
+    box.add_widget(M.Text("Aap ki ID: %s   |   Bina follow ke sirf 1 message jata hai" % s["uid"], 12,
+                          M.C.sub, size_hint_y=None, height=dp(30)))
+    to = TextInput(hint_text="Kis ID ko", text=str(to_uid), multiline=False, input_filter="int",
+                   size_hint_y=None, height=dp(44), background_color=M.rgba(M.C.soft),
+                   foreground_color=M.rgba(M.C.text))
+    box.add_widget(to)
+    msg = TextInput(hint_text="Message likhein...", multiline=False, size_hint_y=None, height=dp(44),
+                    background_color=M.rgba(M.C.soft), foreground_color=M.rgba(M.C.text))
+    box.add_widget(msg)
+    send = M.Btn("Bhejo", M.C.main)
+    box.add_widget(send)
+    lst = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
+    lst.bind(minimum_height=lst.setter("height"))
+    box.add_widget(M.scroll(lst))
+
+    def load():
+        def done(r, e):
+            lst.clear_widgets()
+            if e or r is None:
+                lst.add_widget(M.Text("Inbox load nahi hua", 12, M.C.sub, size_hint_y=None, height=dp(24)))
+                return
+            if not r:
+                lst.add_widget(M.Text("Koi naya paigham nahi.", 12, M.C.sub, size_hint_y=None,
+                                      height=dp(24)))
+            for m_ in r:
+                lst.add_widget(M.Text("[b]%s[/b] (ID %s): %s" % (m_.get("from_name") or "?",
+                                                                m_.get("from"), m_.get("text")),
+                                      13, size_hint_y=None))
+        M._bg_call(s.dm_inbox, done)
+
+    def do_send(*a):
+        if not to.text.strip() or not msg.text.strip():
+            return
+
+        def done(r, e):
+            if e or r is None:
+                M.toast("Server nahi mila", M.C.red)
+            elif r.get("ok"):
+                msg.text = ""
+                M.toast("Message bhej diya", M.C.mint)
+            else:
+                M.toast(r.get("error") or "Nahi gaya", M.C.red)
+        M._bg_call(lambda: s.dm_send(to.text.strip(), msg.text.strip()), done)
+    send.bind(on_release=do_send)
     mv.open()
+    load()
+

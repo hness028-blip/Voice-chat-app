@@ -72,6 +72,16 @@ TASKS = [
     ("emoji", "Mic par emoji bhejein", 100),
 ]
 
+def is_reserved_name(name):
+    """The name ShutUp (also in disguised spellings) belongs only to the owner."""
+    n = str(name).lower()
+    for a, b in (("0", "o"), ("@", "o"), ("1", "i"), ("!", "i"), ("|", "i"), ("3", "e"),
+                 ("$", "s"), ("5", "s")):
+        n = n.replace(a, b)
+    n = "".join(ch for ch in n if "a" <= ch <= "z")
+    return "shutup" in n
+
+
 DEFAULT_ADMIN = {
     "win_rate": 0.45,       # games: chance of winning (0.0 - 1.0)
     "lucky_backup": 0.60,   # lucky gifts: on average this part of the price comes back
@@ -83,12 +93,13 @@ class Store:
     def __init__(self, folder):
         self.path = os.path.join(folder, "voicechat_data.json")
         self.d = {
-            "name": "ShutUp", "uid": str(random.randint(100000, 999999)),
+            "name": "Guest%d" % random.randint(1000, 9999), "uid": str(random.randint(100000, 999999)),
             "coins": 20000, "recharged": 0, "sent": 0, "received": 0,
             "family": "", "family_exp": 0, "family_claimed": [],
             "checkin": "", "tasks_day": "", "tasks_done": [], "tasks_claimed": [],
             "seats": 15, "theme": "Ocean", "room_name": "ShutUp Room",
-            "frames_owned": [], "frame": "",
+            "frames_owned": [], "frame": "", "wallpaper": "room_moon.jpg",
+            "seat_skin": "gold", "avatar": "avatar.png", "following": [],
         }
         self.admin = dict(DEFAULT_ADMIN)
         try:
@@ -150,6 +161,24 @@ class Store:
         if r and isinstance(r.get("settings"), dict):
             self.admin.update(r["settings"])
         return r
+
+    # ----- follow + messages (no follow = only 1 message to that person) -----
+    def follow(self, target, on=True):
+        r = self._post("/vc/follow", {"uid": self.d["uid"], "target": str(target), "on": on})
+        f = self.d.setdefault("following", [])
+        if r and r.get("ok"):
+            if on and str(target) not in f:
+                f.append(str(target))
+            if not on and str(target) in f:
+                f.remove(str(target))
+            self.save()
+        return r
+
+    def dm_send(self, to, text):
+        return self._post("/vc/dm/send", {"from": self.d["uid"], "to": str(to), "text": text})
+
+    def dm_inbox(self):
+        return self._post("/vc/dm/inbox", {"uid": self.d["uid"]})
 
     def report(self, against, against_name, reason):
         try:
