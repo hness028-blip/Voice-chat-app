@@ -103,15 +103,11 @@ def check_on_screen(label):
 
 
 app = None
-GAMES = [("fruit_wheel", lambda: main.games3.fruit_wheel()),
-         ("bounty_ball", lambda: main.games3.bounty_ball()),
-         ("greedy2", lambda: main.games3.greedy2()),
-         ("dragon_tiger", lambda: main.games3.dragon_tiger()),
-         ("slot", lambda: main.games2.slot_game()),
-         ("wheel", lambda: main.wheel_game()),
-         ("football", lambda: main.football_game()),
-         ("race", lambda: main.race_game()),
-         ("fruit_pick", lambda: main.fruit_game())]
+GAMES = [("tic_tac_toe", lambda: main.games_free.tic_tac_toe()),
+         ("quiz", lambda: main.games_free.quiz()),
+         ("word", lambda: main.games_free.word_game()),
+         ("spin", lambda: main.games_free.spin_wheel()),
+         ("room_games", lambda: main.games_free.open_room_games())]
 
 
 def run_all(dt):

@@ -379,21 +379,7 @@ class RoomScreen(Screen):
         Clock.schedule_interval(self.spin_halos, 1 / 30.0)
 
     def open_room_games(self):
-        mv, box = sheet("Games", 0.5)
-        g = GridLayout(cols=3, spacing=dp(8))
-        for pic, nm, fn in (("logo_fruit", "Fruit Wheel", games3.fruit_wheel),
-                            ("logo_bounty", "Bounty Ball", games3.bounty_ball),
-                            ("game_slot", "Lucky 777", games2.slot_game),
-                            ("logo_greedy", "Greedy", games3.greedy2),
-                            ("logo_dragon", "Dragon Tiger", games3.dragon_tiger),
-                            ("game_wheel", "Lucky Wheel", wheel_game),
-                            ("game_race", "Speed Race", race_game),
-                            ("logo_football", "Penalty Kick", football_game)):
-            t = Tile(A + pic + ".png", nm, img=dp(54), size=12)
-            t.bind(on_release=lambda *a, f=fn: (mv.dismiss(), f()))
-            g.add_widget(t)
-        box.add_widget(g)
-        mv.open()
+        games_free.open_room_games(self)
 
     def spin_halos(self, dt):
         for st in getattr(self, "seats", []):
@@ -811,32 +797,9 @@ class RoomsTab(BoxLayout):
         self.add_widget(scroll(col))
 
 
-class GamesTab(BoxLayout):
-    def __init__(self, **kw):
-        super().__init__(orientation="vertical", **kw)
-        col = vbox(spacing=dp(12))
-        col.add_widget(Text("[b]Games[/b]", 22, size_hint_y=None, height=dp(34)))
-        col.add_widget(Text("Bet coins and win. Every game result shows here.", 13,
-                            C.sub, size_hint_y=None))
-        g = GridLayout(cols=2, spacing=dp(12), size_hint_y=None)
-        g.bind(minimum_height=g.setter("height"))
-        for pic, nm, sub, fn in (("logo_bounty", "Bounty Ball", "x2 - x100", games3.bounty_ball),
-                                 ("logo_fruit", "Fruit Wheel", "777 = x8", games3.fruit_wheel),
-                                 ("game_wheel", "Lucky Wheel", "x1.5 - x5", wheel_game),
-                                 ("logo_football", "Penalty Kick", "Goal = x2", football_game),
-                                 ("game_race", "Speed Race", "Win = x3", race_game),
-                                 ("game_fruit", "Fruit Pick", "Star = x2.5", fruit_game),
-                                 ("game_slot", "Lucky 777", "Jackpot x20", games2.slot_game),
-                                 ("logo_dragon", "Dragon Tiger", "x2 / Tie x8",
-                                  games3.dragon_tiger),
-                                 ("logo_greedy", "Greedy", "x3 - x50", games3.greedy2),
-                                 ):
-            tl = Tile(A + pic + ".png", nm, sub, img=dp(118), size=15, size_hint_y=None,
-                      height=dp(170), plain=True)
-            tl.bind(on_release=lambda *a, f=fn: f())
-            g.add_widget(tl)
-        col.add_widget(g)
-        self.add_widget(scroll(col))
+class GamesTab(BoxLayout):          # VIBE WORLD Game Center (free games only)
+    def __new__(cls, **kw):
+        return games_free.GameCenterTab(**kw)
 
 
 class FamilyTab(BoxLayout):
@@ -1974,6 +1937,8 @@ class ShowErrors(ExceptionHandler):
 
 ExceptionManager.add_handler(ShowErrors())
 games2.M = sys.modules[__name__]
+import games_free  # noqa: E402
+games_free.M = sys.modules[__name__]
 games3.M = sys.modules[__name__]
 room_ui.M = sys.modules[__name__]
 import chat_tab  # noqa: E402

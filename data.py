@@ -36,6 +36,22 @@ GIFTS = [
     ("lion", "Fire Lion", 4999, "gift_lion"),
     ("castle", "Castle Box", 13140, "gift_slide"),
     ("tree", "Money Tree", 52000, "gift_tree"),
+    # VIBE WORLD collection
+    ("v_rose", "Crystal Rose", 30, "gift_v_rose"),
+    ("v_heart", "Ruby Heart", 99, "gift_v_heart"),
+    ("v_pinkheart", "Pink Heart", 199, "gift_v_pinkheart"),
+    ("v_roses", "Rose Vase", 299, "gift_v_roses"),
+    ("v_teddy", "Teddy Love", 520, "gift_v_teddy"),
+    ("v_ring", "Diamond Ring", 1314, "gift_v_ring"),
+    ("v_diamond", "Big Diamond", 1999, "gift_v_diamond"),
+    ("v_crownstand", "Royal Crown", 3999, "gift_v_crownstand"),
+    # premium gifts: big full-screen animation
+    ("pg_lion", "Golden Lion", 19999, "gift_pg_lion"),
+    ("pg_tiger", "White Tiger", 19999, "gift_pg_tiger"),
+    ("pg_car", "Neon Supercar", 29999, "gift_pg_car"),
+    ("pg_heli", "Party Heli", 39999, "gift_pg_heli"),
+    ("pg_icedragon", "Ice Dragon", 66666, "gift_pg_icedragon"),
+    ("pg_dragon", "Fire Dragon", 99999, "gift_pg_dragon"),
 ]
 
 LUCKY_GIFTS = [
@@ -52,7 +68,11 @@ FRAMES = [
     ("ocean", "Ocean Wings", 100000, 4),
     ("fire", "Fire", 200000, 5),
     ("royal", "Royal Crown", 300000, 6),
-] + [("svip%d" % n, "SVIP%d Frame" % n, 0, n) for n in range(1, 9)]   # free for that SVIP level
+    ("p_gold", "Gold Wreath", 30000, 0),
+    ("p_ice", "Ice Crown", 50000, 0),
+    ("p_purple", "Purple Crown", 50000, 0),
+    ("p_dragon", "Golden Dragon", 120000, 0),
+] + [("svip%d" % n, "VIP%d Frame" % n, 0, n) for n in range(1, 9)]   # free for that SVIP level
 
 # Animated (GIF) gifts - only SVIP6 and up can send them
 GIF_SVIP = 6
@@ -63,7 +83,7 @@ GIF_GIFTS = [
 ]
 GIF_FRAMES = 16
 
-STICKERS = ["bear_cool", "bear_laugh", "bear_love", "bear_party", "bear_wave", "bear_shy",
+STICKERS = ["hello", "hearts", "v1", "v2", "v3", "v4", "v5", "bear_cool", "bear_laugh", "bear_love", "bear_party", "bear_wave", "bear_shy",
             "bear_cry", "bear_angry"]
 EMOJIS = STICKERS + ["smile", "laugh", "love", "wink", "cool", "wow", "kiss", "star", "sad", "oops"]
 

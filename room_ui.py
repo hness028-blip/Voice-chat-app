@@ -343,7 +343,7 @@ def open_menu(room):
         ("bd_luckybox", "Lucky Box", lambda: lucky_box(room)),
         ("bd_pk", "PK", lambda: start_pk(room)),
         ("bd_video", "Video", lambda: M.toast("Video room coming soon")),
-        ("bd_player", "Super", lambda: M.games3.fruit_wheel()),
+        ("bd_player", "Games", lambda: M.games_free.open_room_games(room)),
         ("ic_music", "Music", lambda: M.toast("Music player coming soon")),
         ("ic_theme", "Room Theme", lambda: room_theme(room)),
         ("ic_wall", "Wallpaper", lambda: next_wallpaper(room)),
@@ -364,17 +364,21 @@ def open_menu(room):
 
 
 def lucky_box(room):
+    """Free Lucky Box: once every 4 hours, no coins needed (no betting)."""
+    import time as _t
     s = M.app().store
-    price = 100
-    if not s.spend(price):
-        M.toast("Lucky Box needs 100 coins", M.C.red)
+    last = s.d.get("lucky_box_t", 0)
+    if _t.time() - last < 4 * 3600:
+        mins = int((4 * 3600 - (_t.time() - last)) // 60)
+        M.toast("Free Lucky Box opens again in %dh %dm" % (mins // 60, mins % 60))
         return
-    won = random.choice([0, 20, 50, 80, 100, 150, 200, 500])
-    if won:
+    s.d["lucky_box_t"] = _t.time()
+    won = random.choice([10, 20, 30, 50])
+    room.say_sys("%s opened a free Lucky Box: +%d coins" % (s["name"], won))
+    try:
+        M.games_free.reward(won, 5, "Free Lucky Box")
+    except Exception:
         s.add(won)
-    room.say_sys("%s ne Lucky Box khola: %s" % (
-        s["name"], ("%d coins jeete!" % won) if won else "khaali nikla"))
-    M.toast(("+%d coins" % won) if won else "Nothing this time", M.C.mint if won else None)
 
 
 def start_pk(room):

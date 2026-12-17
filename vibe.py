@@ -89,17 +89,23 @@ def show_splash(app):
         bg = Rectangle(source=A + "vibe_bg.jpg")
     sp.bind(pos=lambda w, *a: setattr(bg, "pos", w.pos), size=lambda w, *a: setattr(bg, "size", w.size))
     sp.add_widget(Particles(40, size_hint=(1, 1), pos_hint={"x": 0, "y": 0}))
-    mark = Image(source=A + "vibe_mark.png", size_hint=(None, None), size=(dp(60), dp(60)),
-                 pos_hint={"center_x": 0.5, "center_y": 0.56})
+    mark = Image(source=A + "vw_logo.png", size_hint=(None, None), size=(dp(80), dp(80)),
+                 pos_hint={"center_x": 0.5, "center_y": 0.58})
     sp.add_widget(mark)
-    word = Image(source=A + "vibe_logo.png", size_hint=(0.86, None), height=dp(70),
-                 pos_hint={"center_x": 0.5, "center_y": 0.40}, opacity=0)
+    from ui import SpinImage
+    ring = SpinImage(source=A + "load_ring.png", size_hint=(None, None), size=(dp(54), dp(54)),
+                     pos_hint={"center_x": 0.5, "center_y": 0.2})
+    sp.add_widget(ring)
+    spin = Animation(angle=-360 * 3, d=1.9)
+    spin.start(ring)
+    word = Image(source=A + "vibe_logo.png", size_hint=(0.78, None), height=dp(56),
+                 pos_hint={"center_x": 0.5, "center_y": 0.38}, opacity=0)
     sp.add_widget(word)
     tag = Text("Talk  -  Play  -  Vibe", 14, (0.85, 0.80, 1.0), halign="center", wrap=False,
-               size_hint=(1, None), height=dp(24), pos_hint={"x": 0, "center_y": 0.33}, opacity=0)
+               size_hint=(1, None), height=dp(24), pos_hint={"x": 0, "center_y": 0.31}, opacity=0)
     sp.add_widget(tag)
     root.add_widget(sp)
-    Animation(size=(dp(150), dp(150)), d=0.7, t="out_back").start(mark)
+    Animation(size=(dp(230), dp(230)), d=0.7, t="out_back").start(mark)
     Animation(opacity=1, d=0.6).start(word)
     Animation(opacity=1, d=0.9).start(tag)
 
@@ -129,7 +135,9 @@ def top_bar(home):
     a = M.app()
     s = a.store
     top = BoxLayout(size_hint_y=None, height=dp(58), padding=(dp(12), dp(8)), spacing=dp(8))
-    top.add_widget(Image(source=A + "vibe_logo.png", size_hint=(None, 1), width=dp(150),
+    top.add_widget(Image(source=A + "vw_logo.png", size_hint=(None, 1), width=dp(56),
+                         fit_mode="contain"))
+    top.add_widget(Image(source=A + "vibe_logo.png", size_hint=(None, 1), width=dp(118),
                          fit_mode="contain"))
     top.add_widget(Widget())
     coin = Tap(size_hint=(None, None), size=(dp(104), dp(36)), spacing=dp(4), padding=(dp(8), dp(4)))
@@ -271,3 +279,66 @@ def install(main):
             pass
     main.VoiceChatApp.on_start = on_start
     main.vibe_note = note
+    # premium gifts: a big full-screen animation before the normal 3D gift
+    R = main.RoomScreen
+    old_play = R.play_gift
+
+    def play_gift(self, pic, n, price, won):
+        try:
+            if str(pic).startswith("gift_pg_"):
+                big_anim(self, pic)
+        except Exception:
+            pass
+        return old_play(self, pic, n, price, won)
+    R.play_gift = play_gift
+    # entry effect light under the entering SVIP user (adds to the banner + car show)
+    try:
+        import look3
+        old_entry = look3.entry_show
+
+        def entry_show(room):
+            old_entry(room)
+            try:
+                lv = look3.svip_of(M.app().store)
+                if lv >= 1:
+                    entry_fx(room, min(5, (lv + 1) // 2))
+            except Exception:
+                pass
+        look3.entry_show = entry_show
+    except Exception:
+        pass
+
+
+ANIM_FOR = {"gift_pg_dragon": "anim_dragon", "gift_pg_icedragon": "anim_dragon",
+            "gift_pg_car": "anim_car", "gift_pg_heli": "anim_car"}
+
+
+def big_anim(room, pic):
+    from kivy.core.window import Window
+    fx = room.fx
+    W, H = Window.size
+    src = A + ANIM_FOR.get(pic, "anim_phoenix") + ".png"
+    im = Image(source=src, size_hint=(None, None), size=(W * 0.95, W * 0.65), opacity=0,
+               pos=(W, H * 0.45))
+    glow = Image(source=A + "fx_swirl.png", size_hint=(None, None), size=(W * 0.9, W * 0.9),
+                 opacity=0, pos=(W * 0.05, H * 0.42))
+    fx.add_widget(glow)
+    fx.add_widget(im)
+    a = Animation(x=W * 0.025, opacity=1, d=0.7, t="out_cubic") + Animation(d=1.6) + \
+        Animation(x=-W, opacity=0, d=0.7, t="in_cubic")
+    a.bind(on_complete=lambda *x: (fx.remove_widget(im), fx.remove_widget(glow)))
+    a.start(im)
+    (Animation(opacity=0.9, d=0.6) + Animation(d=1.4) + Animation(opacity=0, d=0.8)).start(glow)
+
+
+def entry_fx(room, k):
+    from kivy.core.window import Window
+    fx = room.fx
+    W, H = Window.size
+    im = Image(source=A + "entry_fx%d.png" % k, size_hint=(None, None), size=(dp(150), dp(200)),
+               opacity=0, pos=(W / 2 - dp(75), H * 0.30))
+    fx.add_widget(im)
+    a = Animation(opacity=1, y=H * 0.33, d=0.6, t="out_cubic") + Animation(d=1.4) + \
+        Animation(opacity=0, d=0.6)
+    a.bind(on_complete=lambda *x: fx.remove_widget(im))
+    a.start(im)

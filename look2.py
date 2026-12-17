@@ -1122,7 +1122,7 @@ def _install_more(main):
 
 
 # ------------------------------------------------------------------ home (Rooms tab + bars)
-ROOM_COVERS = ["bg_stage.jpg", "room_moon2.jpg", "bg_space.jpg", "bg_palace.jpg", "room_moon.jpg", "bg_galaxy.jpg", "bg_sunset.jpg", "bg_aurora.jpg",
+ROOM_COVERS = ["bg_vibe_stage.jpg", "bg_stage.jpg", "room_moon2.jpg", "bg_space.jpg", "bg_palace.jpg", "room_moon.jpg", "bg_galaxy.jpg", "bg_sunset.jpg", "bg_aurora.jpg",
                "bg_city.jpg", "bg_forest.jpg", "bg_dragon.jpg"]
 DEMO_ROOMS = [("Chill Vibes", 15, "PK"), ("Shayari Night", 20, "PK"), ("Music Lounge", 15, "IN"),
               ("Dosti Corner", 20, "PK"), ("Cricket Talk", 15, "PK"), ("Late Night Talk", 15, "AE"),
