@@ -8,9 +8,11 @@ import traceback
 
 sys.path.insert(0, os.getcwd())
 os.environ.setdefault("KIVY_NO_ARGS", "1")
+os.environ.setdefault("KIVY_METRICS_DENSITY", "1.375")   # same dp size as a 1080px phone
 from kivy.config import Config
-Config.set("graphics", "width", "400")
-Config.set("graphics", "height", "860")
+Config.set("graphics", "width", "540")
+Config.set("graphics", "height", "1170")
+os.makedirs("shots", exist_ok=True)
 
 from kivy.base import ExceptionHandler, ExceptionManager
 from kivy.clock import Clock
@@ -76,6 +78,13 @@ def press_all(w, skip=("<", "x")):
             print("!!! ERROR pressing button\n" + tb, flush=True)
 
 
+def shot(name):
+    try:
+        Window.screenshot(name="shots/" + name.replace(" ", "_") + "{:02d}.png")
+    except Exception:
+        print("screenshot failed " + traceback.format_exc(), flush=True)
+
+
 def check_on_screen(label):
     for m in modals():
         x, y = m.pos
@@ -105,20 +114,25 @@ def run_all(dt):
     a.store["coins"] = 10000000
     seq = []
     for tab in ("Rooms", "Games", "Family", "Me"):
-        seq.append(("tab " + tab, lambda t=tab: a.home.show(t), 0.6))
+        seq.append(("tab " + tab, lambda t=tab: a.home.show(t), 0.8))
+        seq.append(("shot tab " + tab, lambda t=tab: shot("tab_" + t), 0.2))
     for nm, fn in GAMES:
         seq.append(("open game " + nm, fn, 1.0))
         seq.append(("layout " + nm, lambda nm=nm: check_on_screen(nm), 0.1))
+        seq.append(("shot " + nm, lambda nm=nm: shot("game_" + nm), 0.3))
         seq.append(("bet " + nm, lambda: [press_all(m) for m in modals()], 15.0))
+        seq.append(("shot2 " + nm, lambda nm=nm: shot("game_" + nm + "_after"), 0.3))
         seq.append(("bet again " + nm, lambda: [press_all(m) for m in modals()], 15.0))
         seq.append(("close " + nm, close_modals, 0.5))
     for pg in ("svip", "wallet", "tasks", "frames", "custom", "owner"):
         seq.append(("page " + pg, lambda p=pg: a.open_named(p), 0.8))
+        seq.append(("shot page " + pg, lambda p=pg: shot("page_" + p), 0.2))
         seq.append(("press page " + pg, lambda: press_all(a.sm.current_screen, skip=("<", "x", "Buy", "Recharge")), 1.0))
         seq.append(("close page " + pg, close_modals, 0.3))
     seq.append(("back home", lambda: a.go("home", "right"), 0.5))
     seq.append(("enter room", lambda: a.enter_room("Test Room", "123", 15), 1.5))
     seq.append(("take seat", lambda: a.room.take_seat(a.room.seats[3]), 1.0))
+    seq.append(("shot room", lambda: shot("room"), 0.2))
     seq.append(("close", close_modals, 0.3))
     for i, nm in enumerate(["chat", "emoji", "mic", "gift", "game", "menu", "msg"]):
         def opener(i=i):
@@ -128,6 +142,7 @@ def run_all(dt):
             btn.dispatch("on_press")
             btn.dispatch("on_release")
         seq.append(("room icon " + nm, opener, 1.0))
+        seq.append(("shot icon " + nm, lambda nm=nm: shot("room_" + nm), 0.2))
         seq.append(("press inside " + nm, lambda: [press_all(m) for m in modals()[:1]], 6.0))
         seq.append(("close " + nm, close_modals, 0.6))
     seq.append(("leave room", lambda: a.go("home", "right"), 1.0))

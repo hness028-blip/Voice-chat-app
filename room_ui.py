@@ -241,7 +241,7 @@ def open_emoji_panel(room):
     def lucky_no():
         n = random.randint(0, 99)
         room.my_seat.show_emoji(M.A + "ball.png")
-        room.say_sys("%s ka lucky number: %02d" % (name, n))
+        room.say_sys("%s lucky number: %02d" % (name, n))
         done()
 
     def fill(fun):
@@ -285,7 +285,7 @@ def open_menu(room):
         ("bd_luckybox", "Lucky Box", lambda: lucky_box(room)),
         ("bd_pk", "PK", lambda: start_pk(room)),
         ("bd_video", "Video", lambda: M.toast("Video room coming soon")),
-        ("bd_player", "Super Player", lambda: M.games3.fruit_wheel()),
+        ("bd_player", "Super", lambda: M.games3.fruit_wheel()),
         ("ic_music", "Music", lambda: M.toast("Music player coming soon")),
         ("ic_theme", "Room Theme", lambda: room_theme(room)),
         ("ic_wall", "Wallpaper", lambda: next_wallpaper(room)),
@@ -335,7 +335,7 @@ def start_pk(room):
             room.say_sys("PK was a draw (%d - %d)" % (da, db))
         else:
             w = a if da > db else b
-            room.say_sys("PK jeeta: %s  (%d - %d)" % (w.user, max(da, db), min(da, db)))
+            room.say_sys("PK winner: %s  (%d - %d)" % (w.user, max(da, db), min(da, db)))
     Clock.schedule_once(end, 60)
 
 
@@ -433,10 +433,10 @@ def admins(room):
         def flip(*a, nm=st.user):
             if nm in lst:
                 lst.remove(nm)
-                room.say_sys("%s ab admin nahi" % nm)
+                room.say_sys("%s is no longer admin" % nm)
             else:
                 lst.append(nm)
-                room.say_sys("%s ko admin bana diya" % nm)
+                room.say_sys("%s is now admin" % nm)
             s.save()
             mv.dismiss()
         b.bind(on_release=flip)
@@ -460,7 +460,7 @@ def add_black(room, seat):
         black(room).append(nm)
     M.app().store.save()
     seat.set_user(None)
-    room.say_sys("%s ko blacklist kar diya" % nm)
+    room.say_sys("%s added to blacklist" % nm)
 
 
 def blacklist(room):

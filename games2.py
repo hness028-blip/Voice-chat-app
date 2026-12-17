@@ -179,7 +179,7 @@ def dragon_game():
             mult = (8 if result == "tie" else 2) if result == side else 0
             m.pay(st, mult)
             res.text = ("[b]Win! x%d +%s[/b]" % (mult, fmt(st["bet"] * mult)) if mult
-                        else "%s jeeta" % result.capitalize())
+                        else "%s wins" % result.capitalize())
             st["busy"] = False
         Clock.schedule_once(show_d, 0.6)
         Clock.schedule_once(show_t, 1.3)

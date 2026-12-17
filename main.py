@@ -462,7 +462,7 @@ class RoomScreen(Screen):
         s.task("mic")
         if self.real_voice():
             self.voice.sit(seat.n)
-        self.say_sys("%s seat %d par aa gaye (mic)" % (s["name"], seat.n))
+        self.say_sys("%s took seat %d (mic)" % (s["name"], seat.n))
         room_ui.paint_locks(self)
         room_ui.refresh_mic(self)
 
@@ -473,7 +473,7 @@ class RoomScreen(Screen):
         self.my_seat = None
         if self.real_voice():
             self.voice.sit(0)
-        self.say_sys("%s mic se utar gaye" % app().store["name"])
+        self.say_sys("%s left the mic" % app().store["name"])
         room_ui.paint_locks(self)
         room_ui.refresh_mic(self)
 
@@ -823,7 +823,7 @@ class GamesTab(BoxLayout):
                                  ("game_wheel", "Lucky Wheel", "x1.5 - x5", wheel_game),
                                  ("game_football", "Penalty Kick", "Goal = x2", football_game),
                                  ("game_race", "Speed Race", "Win = x3", race_game),
-                                 ("game_fruit", "Fruit Pick", "Sahi = x2.5", fruit_game),
+                                 ("game_fruit", "Fruit Pick", "Star = x2.5", fruit_game),
                                  ("game_slot", "Lucky 777", "Jackpot x20", games2.slot_game),
                                  ("game_dragon", "Dragon Tiger", "x2 / Tie x8",
                                   games3.dragon_tiger),
@@ -876,7 +876,7 @@ class FamilyTab(BoxLayout):
             import time
             today = time.strftime("%Y-%m-%d")
             done = s["checkin"] == today
-            cb = Btn("Done" if done else "Lo", C.soft if done else C.mint,
+            cb = Btn("Done" if done else "Claim", C.soft if done else C.mint,
                      C.sub if done else C.white, 14, size_hint=(None, None), width=dp(90),
                      height=dp(42))
             if not done:
@@ -904,7 +904,7 @@ class FamilyTab(BoxLayout):
                 col.add_widget(r)
 
             col.add_widget(Text("[b]Family stars[/b]", 17, size_hint_y=None, height=dp(28)))
-            stars = [(s["name"] + " (aap)", s["sent"])] + [
+            stars = [(s["name"] + " (you)", s["sent"])] + [
                 (nm, random.randint(1000, 90000)) for nm, _ in BOTS]
             stars.sort(key=lambda x: -x[1])
             for i, (nm, sent) in enumerate(stars):
@@ -1107,7 +1107,7 @@ def build_svip(col):
                           halign="center", size_hint_y=None, height=dp(26)))
         row.add_widget(b)
     col.add_widget(row)
-    col.add_widget(Text("[b]SVIP fayde (%d/%d)[/b]" % (sum(1 for l, _ in SVIP_PERKS if l <= lv),
+    col.add_widget(Text("[b]SVIP benefits (%d/%d)[/b]" % (sum(1 for l, _ in SVIP_PERKS if l <= lv),
                                                       len(SVIP_PERKS)), 17,
                         size_hint_y=None, height=dp(28)))
     g = GridLayout(cols=3, spacing=dp(8), size_hint_y=None)
@@ -1217,7 +1217,7 @@ def build_frames(col):
         else:
             s["frames_owned"] = owned + [fid]
             s["frame"] = fid
-            toast("%s frame khareed liya aur lag gaya!" % name, C.mint)
+            toast("%s frame bought and applied!" % name, C.mint)
         app().open_named("frames")
 
 
@@ -1317,7 +1317,7 @@ def build_owner(col):
         if not uid.text.strip():
             return toast("Enter ID", C.red)
         _bg_call(lambda: s.admin_call("coins", {"uid": uid.text.strip(), "coins": n}),
-                 lambda r, e: toast(e or ("%s coins ID %s ko bhej diye" % (fmt(n), uid.text)),
+                 lambda r, e: toast(e or ("%s coins sent to ID %s" % (fmt(n), uid.text)),
                                     C.red if e else C.mint))
 
     def block(on):
@@ -1409,7 +1409,7 @@ def build_owner(col):
             rep_box.clear_widgets()
             for rp in (rs or [])[:30]:
                 r = Card(orientation="vertical", size_hint_y=None, height=dp(96), padding=dp(8))
-                r.add_widget(Text("[b]%s[/b] (ID %s) ke khilaf: %s" % (
+                r.add_widget(Text("[b]%s[/b] (ID %s) reported: %s" % (
                     rp.get("against_name", ""), rp.get("against", ""), rp.get("reason", "")), 12))
                 bb = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
                 b1 = Btn("Block", C.red, size=12, height=dp(34))
@@ -1553,7 +1553,7 @@ def wheel_game():
     res = Text("", 16, C.text, halign="center", size_hint_y=None, height=dp(28))
     box.add_widget(res)
     bet_row(box, st)
-    go = Btn("Ghumao!", C.main, height=dp(50))
+    go = Btn("SPIN", C.main, height=dp(50))
     box.add_widget(go)
 
     def spin(*a):
@@ -1630,7 +1630,7 @@ def football_game():
 
         def done(*x):
             pay(st, 2 if goal_in else 0)
-            res.text = "[b]GOAL! +%s[/b]" % fmt(st["bet"] * 2) if goal_in else "Keeper ne rok liya!"
+            res.text = "[b]GOAL! +%s[/b]" % fmt(st["bet"] * 2) if goal_in else "The keeper saved it!"
             Clock.schedule_once(lambda dt: (place(), st.update(busy=False)), 1.2)
         a.bind(on_complete=done)
         a.start(ball)
@@ -1705,7 +1705,7 @@ def race_game():
 def fruit_game():
     mv, box = sheet("Fruit Pick", 1.0)
     st = {"bet": 100, "busy": False}
-    res = Text("3 mein se ek chunein - jismein sitara ho wo jeet!", 15, halign="center",
+    res = Text("Pick 1 of 3 - find the star to win!", 15, halign="center",
                size_hint_y=None, height=dp(44))
     box.add_widget(res)
     g = GridLayout(cols=3, spacing=dp(10))
@@ -1830,12 +1830,12 @@ class VoiceChatApp(App):
         if add > 0:
             self.store.add(add)
             self.store["recharged"] = self.store["recharged"] + add   # counts for SVIP
-            toast("+%s coins aapki ID mein aa gaye!" % fmt(add), C.mint)
+            toast("+%s coins added to your ID!" % fmt(add), C.mint)
             self.refresh()
         take = int(r.get("take_coins") or 0)
         if take > 0:
             self.store["coins"] = max(0, self.store["coins"] - take)
-            toast("-%s coins admin ne wapas liye" % fmt(take), C.red)
+            toast("-%s coins taken back by admin" % fmt(take), C.red)
             self.refresh()
         if r.get("name_denied") and r.get("name"):
             self.store["name"] = r["name"]

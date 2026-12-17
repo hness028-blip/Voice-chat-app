@@ -62,12 +62,13 @@ def _top_bar(root, title, mv):
 
 
 def _chip_row(root, st, y):
-    row = BoxLayout(size_hint=(0.98, None), height=dp(64), pos_hint={"center_x": 0.5, "y": y},
+    row = BoxLayout(size_hint=(0.98, None), height=dp(66), pos_hint={"center_x": 0.5, "y": y},
                     spacing=dp(6))
     imgs = []
     for val, pic in CHIPS:
-        im = Tile(A + pic + ".png", "", img=dp(52), size=1, padding=dp(2),
+        im = Tile(A + pic + ".png", "", img=dp(56), size=1, padding=dp(2),
                   color=(0, 0, 0, 0))
+        im.remove_widget(im.label)               # chips: picture only, so it fits the row
         im.bind(on_release=lambda *a, v=val: pick(v))
         imgs.append((im, val))
         row.add_widget(im)
@@ -183,7 +184,7 @@ def fruit_wheel():
                 s.add(win)
                 status.text = "[b]+%s![/b]" % fmt(win)
             elif total:
-                status.text = "%s aaya" % ("777" if want == "seven" else want.capitalize())
+                status.text = "%s won" % ("777" if want == "seven" else want.capitalize())
             else:
                 status.text = ""
             if total:
@@ -224,7 +225,12 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
     mv, root = _panel(bg, 1.0)
     refresh = _top_bar(root, title, mv)
     st = {"chip": 500, "bets": [0] * 8, "hist": []}
-    ring = FloatLayout(size_hint=(1, 0.58), pos_hint={"x": 0, "y": 0.33})
+    status = Text("", 20, (1, 0.9, 0.3), halign="center", size_hint=(1, None), height=dp(32),
+                  pos_hint={"x": 0, "top": 0.915}, outline_width=2, outline_color=(0, 0, 0, 1))
+    root.add_widget(status)
+    # big round board like the reference: gold rim with team logos all round,
+    # green pitch, and a 2 x 4 grid of bet boxes that always fits inside the circle
+    ring = FloatLayout(size_hint=(1, 0.6), pos_hint={"x": 0, "top": 0.875})
     root.add_widget(ring)
     with ring.canvas.before:
         Color(*rim_col, 1)
@@ -232,23 +238,21 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
         Color(*pitch_col, 1)
         pitch = Ellipse()
     lights, cells = [], []
-    for i in range(8):
-        lt = Widget(size_hint=(None, None))
-        with lt.canvas:
-            lt._c = Color(1, 1, 0.6, 0.25)
-            lt._e = Ellipse()
-        lt.bind(pos=lambda w, *a: setattr(w._e, "pos", w.pos),
-                size=lambda w, *a: setattr(w._e, "size", w.size))
+    for i in range(16):                      # logos round the rim; they light up in turn
+        lt = Image(source=A + icons[i % 8] + ".png", size_hint=(None, None), fit_mode="contain")
+        lt.opacity = 0.55
         ring.add_widget(lt)
         lights.append(lt)
-    grid = GridLayout(cols=2, spacing=dp(4), size_hint=(None, None))
+    grid = GridLayout(cols=2, rows=4, spacing=dp(3), size_hint=(None, None))
     for i, mult in enumerate(BB_MULT):
-        c = Tile(A + icons[i] + ".png", "[b]x%d[/b]" % mult, "0", img=dp(34), size=16,
-                 color=cell_col, orientation="horizontal")
-        c.label.color = (1, 0.9, 0.5, 1)
-        c.sub.color = (1, 1, 1, 0.9)
-        c.image.size_hint_x = None           # picture keeps its size, the text gets the rest
-        c.image.width = dp(34)
+        c = Tile(A + icons[i] + ".png", "[b]x%d[/b]" % mult, "0", img=dp(30), size=17,
+                 color=cell_col, orientation="horizontal", padding=(dp(6), dp(2)), spacing=dp(4))
+        c.label.color = (1, 0.92, 0.55, 1)
+        c.sub.color = (1, 1, 1, 0.95)
+        for w in (c.image, c.label, c.sub):
+            w.size_hint_y = 1
+        c.image.size_hint_x = None
+        c.image.width = dp(30)
         c.bind(on_release=lambda *a, i=i: bet(i))
         cells.append(c)
         grid.add_widget(c)
@@ -258,30 +262,27 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
         sz = min(ring.width, ring.height) * 0.98
         cx, cy = ring.center
         rim.pos, rim.size = (cx - sz / 2, cy - sz / 2), (sz, sz)
-        inner = sz * 0.9
+        inner = sz * 0.84
         pitch.pos, pitch.size = (cx - inner / 2, cy - inner / 2), (inner, inner)
         for k, lt in enumerate(lights):
-            ang = -math.pi / 2 + k * math.pi / 4
-            r = sz * 0.47
-            lt.size = (sz * 0.08, sz * 0.08)
+            ang = math.pi / 2 - k * math.pi / 8
+            r = sz * 0.455
+            lt.size = (sz * 0.075, sz * 0.075)
             lt.center = (cx + math.cos(ang) * r, cy + math.sin(ang) * r)
-        grid.size = (inner * 0.80, inner * 0.80)
+        grid.size = (inner * 0.70, inner * 0.70)    # a square inside the circle never pokes out
         grid.center = (cx, cy)
     ring.bind(pos=place, size=place)
-    status = Text("", 22, (1, 0.9, 0.3), halign="center", size_hint=(1, None), height=dp(34),
-                  pos_hint={"x": 0, "y": 0.27}, outline_width=2, outline_color=(0, 0, 0, 1))
-    root.add_widget(status)
     hist = BoxLayout(size_hint=(0.96, None), height=dp(36), pos_hint={"center_x": 0.5, "y": 0.2},
-                     spacing=dp(2))
+                     spacing=dp(2), padding=(dp(6), dp(2)))
     round_bg(hist, (0.05, 0.25, 0.1, 0.9), dp(12), line=(1, 0.8, 0.3))
     root.add_widget(hist)
-    inv = Text("", 12, C.white, halign="center", size_hint=(1, None), height=dp(20),
-               pos_hint={"x": 0, "y": 0.155})
+    inv = Text("", 13, C.white, halign="center", size_hint=(1, None), height=dp(22),
+               pos_hint={"x": 0, "y": 0.245}, outline_width=1, outline_color=(0, 0, 0, 1))
     root.add_widget(inv)
-    _chip_row(root, st, 0.04)
+    _chip_row(root, st, 0.08)
 
     def show_inv():
-        inv.text = "Mera invest: %s" % fmt(sum(st["bets"]))
+        inv.text = "My bet: %s" % fmt(sum(st["bets"]))
 
     def bet(i):
         if rnd.busy:
@@ -311,7 +312,7 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
         def step(dt):
             k = cnt["n"] % 8
             for j, lt in enumerate(lights):
-                lt._c.rgba = (1, 1, 0.6, 1 if j == k else 0.25)
+                lt.opacity = 1 if j % 8 == k else 0.45
             for j, c in enumerate(cells):
                 c.set_color((0.95, 0.75, 0.2, 0.95) if j == k else cell_col)
             cnt["n"] += 1
@@ -321,7 +322,7 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
                     s.add(win)
                     status.text = "[b]x%d  +%s![/b]" % (BB_MULT[k], fmt(win))
                 else:
-                    status.text = "x%d jeeta" % BB_MULT[k]
+                    status.text = "x%d won" % BB_MULT[k]
                 if total:
                     s.task("game")
                 hist.add_widget(Image(source=A + icons[k] + ".png", size_hint_x=None,
@@ -369,7 +370,7 @@ def greedy2():
     ring.add_widget(center)
     cells = []
     for i, (pic, mult) in enumerate(GREEDY2):
-        c = Tile(A + pic + ".png", "[b]x%d[/b]" % mult, "Mera: 0", img=dp(40), size=15,
+        c = Tile(A + pic + ".png", "[b]x%d[/b]" % mult, "Mine: 0", img=dp(40), size=15,
                  color=(0.45, 0.08, 0.10, 0.95), size_hint=(None, None))
         c.label.color = (1, 0.85, 0.35, 1)
         c.sub.color = (1, 1, 1, 0.9)
@@ -405,7 +406,7 @@ def greedy2():
             M.toast("Not enough coins", C.red)
             return
         st["bets"][i] += st["chip"]
-        cells[i].sub.text = "Mera: %s" % fmt(st["bets"][i])
+        cells[i].sub.text = "Mine: %s" % fmt(st["bets"][i])
         refresh()
 
     class _Lbl:                              # countdown goes into the middle circle
@@ -439,7 +440,7 @@ def greedy2():
                     s.add(win)
                     status.text = "[b]x%d  +%s![/b]" % (mults[k], fmt(win))
                 else:
-                    status.text = "x%d aaya" % mults[k]
+                    status.text = "x%d won" % mults[k]
                 if total:
                     s.task("game")
                 hist.add_widget(Image(source=A + GREEDY2[k][0] + ".png", size_hint_x=None,
@@ -448,7 +449,7 @@ def greedy2():
                     hist.remove_widget(hist.children[0])
                 st["bets"] = [0] * 8
                 for c in cells:
-                    c.sub.text = "Mera: 0"
+                    c.sub.text = "Mine: 0"
                 refresh()
                 M.app().refresh()
                 Clock.schedule_once(lambda dt: done(), 2.0)
@@ -498,7 +499,7 @@ def dragon_tiger():
                          ("tie", "Tie", (0.55, 0.32, 0.08, 0.92)),
                          ("tiger", "Tiger", (0.08, 0.22, 0.65, 0.92))):
         b = Tile(A + ("card_red" if key == "dragon" else "card_blue" if key == "tiger" else "chip_25K")
-                 + ".png", "[b]%s  x%d[/b]" % (nm, PAY[key]), "Mera: 0", img=dp(44), size=15,
+                 + ".png", "[b]%s  x%d[/b]" % (nm, PAY[key]), "Mine: 0", img=dp(44), size=15,
                  color=col)
         b.label.color = (1, 0.9, 0.5, 1)
         b.sub.color = (1, 1, 1, 0.9)
@@ -516,7 +517,7 @@ def dragon_tiger():
             M.toast("Not enough coins", C.red)
             return
         st["bets"][k] += st["chip"]
-        btns[k].sub.text = "Mera: %s" % fmt(st["bets"][k])
+        btns[k].sub.text = "Mine: %s" % fmt(st["bets"][k])
         refresh()
 
     def spin(done):
@@ -565,7 +566,7 @@ def dragon_tiger():
                 hist.remove_widget(hist.children[0])
             for k in st["bets"]:
                 st["bets"][k] = 0
-                btns[k].sub.text = "Mera: 0"
+                btns[k].sub.text = "Mine: 0"
             refresh()
             M.app().refresh()
 

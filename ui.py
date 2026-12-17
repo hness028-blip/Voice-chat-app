@@ -89,24 +89,28 @@ def hexc(c):
 
 
 def round_bg(widget, color, radius=dp(18), shadow=False, line=None, depth=False):
-    """Give any widget a rounded colored background (and optional soft shadow)."""
+    """Give any widget a rounded colored background (and optional soft shadow).
+    A see-through colour (alpha ~0) gets no shine, edge or shadow at all, so no
+    stray lines show on the screen."""
+    base = rgba(color) if len(color) == 3 else tuple(color)
+    clear = base[3] < 0.05
     with widget.canvas.before:
-        if shadow:
+        if shadow and not clear:
             sc = Color(0.45, 0.35, 0.55, 0.08)
             sr = RoundedRectangle(radius=[radius])
         if not depth and shadow:                   # cards get a 3D edge too
             depth = True
+        depth = depth and not clear
         if depth:                                  # 3D: a darker edge under the button
-            base = rgba(color) if len(color) == 3 else color
-            dc = Color(base[0] * 0.55, base[1] * 0.55, base[2] * 0.55, base[3] if len(base) > 3 else 1)
+            dc = Color(base[0] * 0.55, base[1] * 0.55, base[2] * 0.55, base[3])
             dr = RoundedRectangle(radius=[radius])
-        col = Color(*rgba(color) if len(color) == 3 else color)
+        col = Color(*base)
         rr = RoundedRectangle(radius=[radius])
-        Color(*(tuple(C.two[:3]) + (0.10,)))       # second colour glow on the lower half
+        lo_c = Color(*(tuple(C.two[:3]) + (0 if clear else 0.10,)))   # second colour glow, lower half
         lo = RoundedRectangle(radius=[0, 0, radius, radius])
-        Color(1, 1, 1, 0.16)                       # glossy shine on the top half
+        hl_c = Color(1, 1, 1, 0 if clear else 0.16)                # glossy shine, top half
         hl = RoundedRectangle(radius=[radius, radius, 0, 0])
-        Color(1, 1, 1, 0.35)                       # bright glass edge at the top
+        gl_c = Color(1, 1, 1, 0 if clear else 0.35)                # glass edge at the top
         gl = Line(width=dp(1))
         if line:
             lc = Color(*rgba(line))
@@ -117,12 +121,21 @@ def round_bg(widget, color, radius=dp(18), shadow=False, line=None, depth=False)
         if depth:
             dr.pos = (widget.x, widget.y - dp(3.5))
             dr.size = widget.size
-        hl.pos = (widget.x, widget.y + widget.height * 0.5)
-        hl.size = (widget.width, widget.height * 0.5)
+        big = widget.height > dp(240)              # big panels: soft shine, no hard split line
+        a = col.rgba[3]
+        hl_c.a = 0 if a < 0.05 else (0.05 if big else 0.16)
+        lo_c.a = 0 if a < 0.05 else (0.04 if big else 0.10)
+        gl_c.a = 0 if a < 0.05 else 0.35
+        top = min(widget.height * 0.5, dp(60)) if big else widget.height * 0.5
+        hl.pos = (widget.x, widget.top - top)
+        hl.size = (widget.width, top)
         lo.pos = (widget.x, widget.y)
-        lo.size = (widget.width, widget.height * 0.5)
-        gl.points = [widget.x + radius, widget.top - dp(1.5), widget.right - radius, widget.top - dp(1.5)]
-        if shadow:
+        lo.size = (widget.width, top)
+        if widget.width > 2 * radius:
+            gl.points = [widget.x + radius, widget.top - dp(1.5), widget.right - radius, widget.top - dp(1.5)]
+        else:
+            gl.points = []
+        if shadow and not clear:
             sr.pos = (widget.x, widget.y - dp(3))
             sr.size = widget.size
         if line:
@@ -130,6 +143,7 @@ def round_bg(widget, color, radius=dp(18), shadow=False, line=None, depth=False)
     widget.bind(pos=upd, size=upd)
     upd()
     widget._bg_color = col
+    widget._bg_upd = upd
     return col
 
 
@@ -176,6 +190,8 @@ class Btn(ButtonBehavior, Label):
 
     def set_color(self, c):
         self._col.rgba = rgba(c)
+        if getattr(self, "_bg_upd", None):
+            self._bg_upd()
 
 
 class Tile(ButtonBehavior, BoxLayout):
@@ -207,6 +223,8 @@ class Tile(ButtonBehavior, BoxLayout):
 
     def set_color(self, c):
         self._col.rgba = rgba(c)
+        if getattr(self, "_bg_upd", None):
+            self._bg_upd()
 
 
 class Bar(Widget):
