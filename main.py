@@ -229,6 +229,9 @@ class RoomScreen(Screen):
         Clock.unschedule(self.bot_tick)
 
     def change_seats(self):
+        if not self.is_owner():
+            toast("Seats sirf room ka owner badal sakta hai")
+            return
         opts = [15, 20, 30]
         n = opts[(opts.index(self.nseats) + 1) % 3] if self.nseats in opts else 15
         if n == 30 and not app().store.has("30-seat room"):
@@ -289,10 +292,26 @@ class RoomScreen(Screen):
         g = Btn("Gift bhejo", C.main)
         g.bind(on_release=lambda *a: (mv.dismiss(), self.open_gifts(seat)))
         box.add_widget(g)
+        if self.is_owner():
+            k = Btn("Mic se utaro (sirf owner)", C.two)
+            k.bind(on_release=lambda *a: (mv.dismiss(), self.remove_from_mic(seat)))
+            box.add_widget(k)
         r = Btn("Complaint / Report", C.red)
         r.bind(on_release=lambda *a: (mv.dismiss(), self.report_user(seat)))
         box.add_widget(r)
         mv.open()
+
+    # Only the room's owner can take someone else off the mic.
+    def is_owner(self):
+        return str(self.rid) == str(app().store["uid"])
+
+    def remove_from_mic(self, seat):
+        if not self.is_owner():
+            toast("Sirf room ka owner kisi ko mic se utaar sakta hai", C.red)
+            return
+        name = seat.user
+        seat.set_user(None)
+        self.say_sys("Owner ne %s ko mic se utaar diya" % name)
 
     def report_user(self, seat):
         mv, box = sheet("Complaint: " + seat.user, 0.5)
