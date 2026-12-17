@@ -62,7 +62,7 @@ def slot_game():
             return
         s = m.app().store
         if not s.spend(st["bet"]):
-            m.toast("Coins kam hain", C.red)
+            m.toast("Not enough coins", C.red)
             return
         st["busy"] = True
         res.text = "..."
@@ -92,7 +92,7 @@ def slot_game():
                 res.text = ("[b]JACKPOT x%s! +%s[/b]" % (mult, fmt(st["bet"] * mult))
                             if mult >= 3 else
                             ("[b]x%s +%s[/b]" % (mult, fmt(st["bet"] * mult)) if mult else
-                             "Phir koshish karein"))
+                             "Try again"))
                 st["busy"] = False
                 return False
         Clock.schedule_interval(tick, 0.07)
@@ -121,7 +121,7 @@ def dragon_game():
         sides[key] = (c, card)
         table.add_widget(c)
     box.add_widget(table)
-    box.add_widget(Text("Dragon ya Tiger: bari card jeetti hai (x2). Barabar = Tie (x8).", 12,
+    box.add_widget(Text("Dragon or Tiger: higher card wins (x2). Equal = Tie (x8).", 12,
                         C.sub, halign="center", size_hint_y=None, height=dp(34)))
     pick_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
     pbtn = {}
@@ -149,7 +149,7 @@ def dragon_game():
             return
         s = m.app().store
         if not s.spend(st["bet"]):
-            m.toast("Coins kam hain", C.red)
+            m.toast("Not enough coins", C.red)
             return
         st["busy"] = True
         side = st["side"]
@@ -178,7 +178,7 @@ def dragon_game():
                 result = "dragon" if d > t else "tiger"
             mult = (8 if result == "tie" else 2) if result == side else 0
             m.pay(st, mult)
-            res.text = ("[b]Jeet! x%d +%s[/b]" % (mult, fmt(st["bet"] * mult)) if mult
+            res.text = ("[b]Win! x%d +%s[/b]" % (mult, fmt(st["bet"] * mult)) if mult
                         else "%s jeeta" % result.capitalize())
             st["busy"] = False
         Clock.schedule_once(show_d, 0.6)
@@ -205,7 +205,7 @@ def greedy_game():
         tiles.append(t)
         g.add_widget(t)
     box.add_widget(g)
-    box.add_widget(Text("Ek cheez chunein. Roshni jahan rukay, wahi jeet.", 12, C.sub,
+    box.add_widget(Text("Pick one. Where the light stops, that wins.", 12, C.sub,
                         halign="center", size_hint_y=None, height=dp(24)))
 
     def choose(i):
@@ -235,7 +235,7 @@ def greedy_game():
             return
         s = m.app().store
         if not s.spend(st["bet"]):
-            m.toast("Coins kam hain", C.red)
+            m.toast("Not enough coins", C.red)
             return
         st["busy"] = True
         mult = FOODS[st["pick"]][2]
@@ -254,7 +254,7 @@ def greedy_game():
                 win = lit == st["pick"]
                 k = FOODS[st["pick"]][2] if win else 0
                 m.pay(st, k)
-                res.text = ("[b]Jeet! x%d +%s[/b]" % (k, fmt(st["bet"] * k)) if win
+                res.text = ("[b]Win! x%d +%s[/b]" % (k, fmt(st["bet"] * k)) if win
                             else "%s par ruka" % FOODS[lit][1])
                 st["busy"] = False
                 return

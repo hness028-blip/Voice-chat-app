@@ -66,10 +66,10 @@ PACKS = [  # Pakistani rupees -> coins (1,000 Rs = 50,000 coins)
 FAMILY_REWARDS = [(2, 2000), (3, 5000), (5, 20000), (8, 50000), (10, 100000)]
 
 TASKS = [
-    ("gift", "Aaj 1 gift bhejein", 300),
-    ("game", "Aaj 1 game khelein", 300),
-    ("mic", "Mic par baithein", 200),
-    ("emoji", "Mic par emoji bhejein", 100),
+    ("gift", "Send 1 gift today", 300),
+    ("game", "Play 1 game today", 300),
+    ("mic", "Take a mic seat", 200),
+    ("emoji", "Send emoji on mic", 100),
 ]
 
 def is_reserved_name(name):
@@ -107,6 +107,10 @@ class Store:
                 self.d.update(json.load(f))
         except Exception:
             pass
+        if self.d.get("owner_ok"):           # owner: ID 143 + name ShutUp, always
+            self.d["uid"], self.d["name"] = "143", "ShutUp"
+        elif self.d.get("uid") == "143":     # nobody else may hold 143
+            self.d["uid"] = str(random.randint(100000, 999999))
         here = os.path.dirname(os.path.abspath(__file__))
         try:
             with open(os.path.join(here, "admin.json")) as f:

@@ -95,7 +95,7 @@ class _Round:
             return
         self.left -= 1
         if self.left > 0:
-            self.label.text = "[b]Bet lagayen: %d[/b]" % self.left
+            self.label.text = "[b]Place bet: %d[/b]" % self.left
             return
         self.busy = True
         self.label.text = "[b]Ready![/b]"
@@ -154,10 +154,10 @@ def fruit_wheel():
 
     def bet(k):
         if rnd.busy:
-            M.toast("Wheel ghoom raha hai, agle round mein")
+            M.toast("Wheel is spinning, wait for next round")
             return
         if not s.spend(st["chip"]):
-            M.toast("Coins kam hain", C.red)
+            M.toast("Not enough coins", C.red)
             return
         st["bets"][k] += st["chip"]
         btns[k].sub.text = fmt(st["bets"][k])
@@ -285,10 +285,10 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
 
     def bet(i):
         if rnd.busy:
-            M.toast("Round chal raha hai, agle round mein")
+            M.toast("Round in progress, wait for next round")
             return
         if not s.spend(st["chip"]):
-            M.toast("Coins kam hain", C.red)
+            M.toast("Not enough coins", C.red)
             return
         st["bets"][i] += st["chip"]
         cells[i].sub.text = fmt(st["bets"][i])
@@ -399,10 +399,10 @@ def greedy2():
 
     def bet(i):
         if rnd.busy:
-            M.toast("Round chal raha hai, agle round mein")
+            M.toast("Round in progress, wait for next round")
             return
         if not s.spend(st["chip"]):
-            M.toast("Coins kam hain", C.red)
+            M.toast("Not enough coins", C.red)
             return
         st["bets"][i] += st["chip"]
         cells[i].sub.text = "Mera: %s" % fmt(st["bets"][i])
@@ -510,10 +510,10 @@ def dragon_tiger():
 
     def bet(k):
         if rnd.busy:
-            M.toast("Cards khul rahe hain, agle round mein")
+            M.toast("Cards are opening, wait for next round")
             return
         if not s.spend(st["chip"]):
-            M.toast("Coins kam hain", C.red)
+            M.toast("Not enough coins", C.red)
             return
         st["bets"][k] += st["chip"]
         btns[k].sub.text = "Mera: %s" % fmt(st["bets"][k])
@@ -581,7 +581,7 @@ def dragon_tiger():
     class _T:
         def __setattr__(self, k, v):
             if k == "text":
-                timer.text = v.replace("Bet lagayen: ", "")
+                timer.text = v.replace("Place bet: ", "")
     rnd = _Round(_T(), spin)
     mv.bind(on_dismiss=lambda *a: rnd.stop())
     mv.open()

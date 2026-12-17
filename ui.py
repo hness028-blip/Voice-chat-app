@@ -25,6 +25,22 @@ THEMES = {
                    "soft": (0.11, 0.18, 0.30), "two": (0.98, 0.72, 0.22),
                    "card": (0.07, 0.12, 0.22), "text": (0.95, 0.97, 1.0),
                    "sub": (0.63, 0.72, 0.84)},
+    "Neon Pink": {"bg": (0.07, 0.02, 0.09), "main": (1.00, 0.30, 0.70),
+                  "soft": (0.22, 0.08, 0.24), "two": (0.30, 0.85, 1.00),
+                  "card": (0.13, 0.05, 0.16), "text": (1.0, 0.95, 0.98),
+                  "sub": (0.80, 0.62, 0.78)},
+    "Galaxy":    {"bg": (0.03, 0.02, 0.08), "main": (0.55, 0.45, 1.00),
+                  "soft": (0.14, 0.11, 0.30), "two": (1.00, 0.45, 0.75),
+                  "card": (0.08, 0.06, 0.20), "text": (0.96, 0.95, 1.0),
+                  "sub": (0.68, 0.66, 0.88)},
+    "Ruby":      {"bg": (0.08, 0.02, 0.04), "main": (1.00, 0.28, 0.35),
+                  "soft": (0.25, 0.08, 0.12), "two": (1.00, 0.78, 0.30),
+                  "card": (0.15, 0.04, 0.08), "text": (1.0, 0.95, 0.95),
+                  "sub": (0.82, 0.62, 0.66)},
+    "Emerald Night": {"bg": (0.02, 0.07, 0.06), "main": (0.20, 0.95, 0.65),
+                      "soft": (0.07, 0.20, 0.17), "two": (0.98, 0.80, 0.25),
+                      "card": (0.04, 0.13, 0.11), "text": (0.94, 1.0, 0.97),
+                      "sub": (0.60, 0.80, 0.74)},
     "Ocean":    {"bg": (0.955, 0.975, 1.00), "main": (0.16, 0.45, 0.90), "soft": (0.86, 0.92, 1.00),
                  "two": (0.05, 0.70, 0.75)},
     "Royal":    {"bg": (0.965, 0.96, 1.00), "main": (0.36, 0.27, 0.85), "soft": (0.90, 0.88, 1.00),
@@ -78,14 +94,20 @@ def round_bg(widget, color, radius=dp(18), shadow=False, line=None, depth=False)
         if shadow:
             sc = Color(0.45, 0.35, 0.55, 0.08)
             sr = RoundedRectangle(radius=[radius])
+        if not depth and shadow:                   # cards get a 3D edge too
+            depth = True
         if depth:                                  # 3D: a darker edge under the button
             base = rgba(color) if len(color) == 3 else color
             dc = Color(base[0] * 0.55, base[1] * 0.55, base[2] * 0.55, base[3] if len(base) > 3 else 1)
             dr = RoundedRectangle(radius=[radius])
         col = Color(*rgba(color) if len(color) == 3 else color)
         rr = RoundedRectangle(radius=[radius])
-        Color(1, 1, 1, 0.10)                       # shine on the top half
+        Color(*(tuple(C.two[:3]) + (0.10,)))       # second colour glow on the lower half
+        lo = RoundedRectangle(radius=[0, 0, radius, radius])
+        Color(1, 1, 1, 0.16)                       # glossy shine on the top half
         hl = RoundedRectangle(radius=[radius, radius, 0, 0])
+        Color(1, 1, 1, 0.35)                       # bright glass edge at the top
+        gl = Line(width=dp(1))
         if line:
             lc = Color(*rgba(line))
             ln = Line(width=dp(1.2))
@@ -97,6 +119,9 @@ def round_bg(widget, color, radius=dp(18), shadow=False, line=None, depth=False)
             dr.size = widget.size
         hl.pos = (widget.x, widget.y + widget.height * 0.5)
         hl.size = (widget.width, widget.height * 0.5)
+        lo.pos = (widget.x, widget.y)
+        lo.size = (widget.width, widget.height * 0.5)
+        gl.points = [widget.x + radius, widget.top - dp(1.5), widget.right - radius, widget.top - dp(1.5)]
         if shadow:
             sr.pos = (widget.x, widget.y - dp(3))
             sr.size = widget.size
@@ -156,12 +181,15 @@ class Btn(ButtonBehavior, Label):
 class Tile(ButtonBehavior, BoxLayout):
     """Picture on top, text below, on a rounded card."""
 
-    def __init__(self, src, text="", sub="", color=None, img=dp(54), size=13, **kw):
+    def __init__(self, src, text="", sub="", color=None, img=dp(54), size=13, plain=False, **kw):
         kw.setdefault("orientation", "vertical")
         kw.setdefault("padding", dp(8))
         kw.setdefault("spacing", dp(2))
         super().__init__(**kw)
-        self._col = round_bg(self, color or C.card, dp(18), shadow=True)
+        if plain:                       # only the logo + name, no card colours behind it
+            self._col = Color(0, 0, 0, 0)
+        else:
+            self._col = round_bg(self, color or C.card, dp(18), shadow=True)
         self.image = Image(source=src, size_hint=(1, None), height=img, fit_mode="contain")
         self.add_widget(self.image)
         self.label = Text(text, size, bold=True, halign="center", size_hint_y=None, height=dp(20))

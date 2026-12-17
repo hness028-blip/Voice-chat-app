@@ -68,12 +68,12 @@ def bottom_bar(room):
     """Chat row (hidden until the chat icon is pressed) + the round icon bar."""
     outer = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(62))
     inp_row = BoxLayout(size_hint_y=None, height=0, opacity=0, spacing=dp(6))
-    room.inp = TextInput(hint_text="Kuch likhein...", multiline=False, font_size=dp(15),
+    room.inp = TextInput(hint_text="Type something...", multiline=False, font_size=dp(15),
                          background_color=M.rgba(M.C.soft), foreground_color=M.rgba(M.C.text),
                          padding=(dp(12), dp(12)), cursor_color=M.rgba(M.C.main))
     room.inp.bind(on_text_validate=lambda *a: room.send_text())
     inp_row.add_widget(room.inp)
-    send = M.Btn("Bhejo", M.C.main, size=13, size_hint=(None, None), width=dp(70),
+    send = M.Btn("Send", M.C.main, size=13, size_hint=(None, None), width=dp(70),
                  height=dp(46))
     send.bind(on_release=lambda *a: room.send_text())
     inp_row.add_widget(send)
@@ -125,7 +125,7 @@ def refresh_mic(room):
 
 def toggle_mute(room):
     if room.my_seat is None:
-        M.toast("Pehle kisi seat (mic) par baithein")
+        M.toast("Take a seat (mic) first")
         return
     room.muted = not getattr(room, "muted", False)
     if room.real_voice():
@@ -133,8 +133,7 @@ def toggle_mute(room):
             room.voice.mute(room.muted)
         except Exception:
             pass
-    refresh_mic(room)
-    M.toast("Mic band" if room.muted else "Mic on", M.C.red if room.muted else M.C.mint)
+    refresh_mic(room)                    # the mic icon itself shows on / off (slash)
 
 
 # --------------------------------------------------------------- seat sheet
@@ -151,25 +150,25 @@ def seat_menu(room, seat):
         return
     opts = []
     if seat is room.my_seat:
-        title = "Seat %d (aap)" % seat.n
+        title = "Seat %d (you)" % seat.n
         opts.append(("Mic chhoro", M.C.red, lambda: room.leave_mic()))
-        opts.append(("Mic band karo" if not getattr(room, "muted", False) else "Mic kholo",
+        opts.append(("Mute mic" if not getattr(room, "muted", False) else "Unmute mic",
                      M.C.two, lambda: toggle_mute(room)))
-        opts.append(("Emoji bhejo", M.C.main, lambda: open_emoji_panel(room)))
+        opts.append(("Send emoji", M.C.main, lambda: open_emoji_panel(room)))
     else:
         title = "Seat %d" % seat.n
         is_locked = seat.n in locked(room)
         if is_locked and not owner:
-            M.toast("Ye seat owner ne band ki hui hai", M.C.red)
+            M.toast("The owner has locked this seat", M.C.red)
             return
         if room.my_seat is None:
-            opts.append(("Mic par baitho", M.C.mint, lambda: room.take_seat(seat)))
+            opts.append(("Take a mic seat", M.C.mint, lambda: room.take_seat(seat)))
         else:
-            opts.append(("Is seat par jao", M.C.mint, lambda: room.take_seat(seat)))
+            opts.append(("Take this seat", M.C.mint, lambda: room.take_seat(seat)))
         if owner:
-            opts.append(("Seat kholo" if is_locked else "Seat band karo (lock)", M.C.two,
+            opts.append(("Unlock seat" if is_locked else "Lock seat", M.C.two,
                          lambda: toggle_lock(room, seat)))
-        opts.append(("Kisi ko bulao (invite)", M.C.main, lambda: invite(room)))
+        opts.append(("Invite someone", M.C.main, lambda: invite(room)))
     mv, box = M.sheet(title, 0.18 + 0.075 * len(opts))
     for txt, col, fn in opts:
         b = M.Btn(txt, col, size=15, height=dp(48))
@@ -185,7 +184,7 @@ def toggle_lock(room, seat):
         M.toast("Seat %d khul gayi" % seat.n, M.C.mint)
     else:
         lst.append(seat.n)
-        M.toast("Seat %d band" % seat.n)
+        M.toast("Seat %d locked" % seat.n)
     M.app().store.save()
     paint_locks(room)
 
@@ -199,8 +198,8 @@ def paint_locks(room):
 
 def invite(room):
     try:
-        Clipboard.copy("Meri room mein aao! Room ID: %s" % room.rid)
-        M.toast("Room ID copy ho gayi - dosto ko bhej dein", M.C.mint)
+        Clipboard.copy("Join my room! Room ID: %s" % room.rid)
+        M.toast("Room ID copied - share it with friends", M.C.mint)
     except Exception:
         M.toast("Room ID: %s" % room.rid)
 
@@ -208,7 +207,7 @@ def invite(room):
 # --------------------------------------------------------------- emoji panel
 def open_emoji_panel(room):
     if room.my_seat is None:
-        M.toast("Pehle kisi seat (mic) par baithein")
+        M.toast("Take a seat (mic) first")
         return
     mv, box = M.sheet("Emoji", 0.5)
     tabs = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
@@ -285,9 +284,9 @@ def open_menu(room):
     body.add_widget(grid([
         ("bd_luckybox", "Lucky Box", lambda: lucky_box(room)),
         ("bd_pk", "PK", lambda: start_pk(room)),
-        ("bd_video", "Video", lambda: M.toast("Video room jald aa raha hai")),
+        ("bd_video", "Video", lambda: M.toast("Video room coming soon")),
         ("bd_player", "Super Player", lambda: M.games3.fruit_wheel()),
-        ("ic_music", "Music", lambda: M.toast("Music player jald aa raha hai")),
+        ("ic_music", "Music", lambda: M.toast("Music player coming soon")),
         ("ic_theme", "Room Theme", lambda: room_theme(room)),
         ("ic_wall", "Wallpaper", lambda: next_wallpaper(room)),
     ]))
@@ -310,30 +309,30 @@ def lucky_box(room):
     s = M.app().store
     price = 100
     if not s.spend(price):
-        M.toast("Lucky Box ke liye 100 coins chahiye", M.C.red)
+        M.toast("Lucky Box needs 100 coins", M.C.red)
         return
     won = random.choice([0, 20, 50, 80, 100, 150, 200, 500])
     if won:
         s.add(won)
     room.say_sys("%s ne Lucky Box khola: %s" % (
         s["name"], ("%d coins jeete!" % won) if won else "khaali nikla"))
-    M.toast(("+%d coins" % won) if won else "Is baar kuch nahi", M.C.mint if won else None)
+    M.toast(("+%d coins" % won) if won else "Nothing this time", M.C.mint if won else None)
 
 
 def start_pk(room):
     ppl = [x for x in room.seats if x.user]
     if len(ppl) < 2:
-        M.toast("PK ke liye kam se kam 2 log mic par hon")
+        M.toast("PK needs at least 2 people on mic")
         return
     a, b = random.sample(ppl, 2)
-    room.say_sys("PK shuru: %s  vs  %s - 60 second, jis ko zyada gift milein woh jeete!" % (
+    room.say_sys("PK started: %s  vs  %s - 60 seconds, most gifts wins!" % (
         a.user, b.user))
     sa, sb = a.hearts, b.hearts
 
     def end(dt):
         da, db = a.hearts - sa, b.hearts - sb
         if da == db:
-            room.say_sys("PK barabar raha (%d - %d)" % (da, db))
+            room.say_sys("PK was a draw (%d - %d)" % (da, db))
         else:
             w = a if da > db else b
             room.say_sys("PK jeeta: %s  (%d - %d)" % (w.user, max(da, db), min(da, db)))
@@ -347,7 +346,7 @@ def next_wallpaper(room):
     s.d["wallpaper"] = WALLPAPERS[i]
     s.save()
     apply_wallpaper(room)
-    M.toast("Wallpaper badal gaya (%d/%d)" % (i + 1, len(WALLPAPERS)), M.C.mint)
+    M.toast("Wallpaper changed (%d/%d)" % (i + 1, len(WALLPAPERS)), M.C.mint)
 
 
 def apply_wallpaper(room):
@@ -371,7 +370,7 @@ def room_theme(room):
 
 def onmic_list(room):
     ppl = [x for x in room.seats if x.user]
-    mv, box = M.sheet("Mic par (%d)" % len(ppl), 0.5)
+    mv, box = M.sheet("On mic (%d)" % len(ppl), 0.5)
     lst = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
     lst.bind(minimum_height=lst.setter("height"))
     for st in ppl:
@@ -381,7 +380,7 @@ def onmic_list(room):
                                                  if st is not room.my_seat else None))
         lst.add_widget(row)
     if not ppl:
-        lst.add_widget(M.Text("Abhi koi mic par nahi", 13, M.C.sub, size_hint_y=None,
+        lst.add_widget(M.Text("Nobody on mic yet", 13, M.C.sub, size_hint_y=None,
                               height=dp(40)))
     box.add_widget(M.scroll(lst))
     mv.open()
@@ -394,12 +393,12 @@ def toggle_speaker(room):
             room.voice.speaker(not room.speaker_off)
         except Exception:
             pass
-    M.toast("Room ki awaaz band" if room.speaker_off else "Room ki awaaz on")
+    M.toast("Room sound off" if room.speaker_off else "Room sound on")
 
 
 def owner_only(room):
     if not room.is_owner():
-        M.toast("Ye sirf room ka owner kar sakta hai", M.C.red)
+        M.toast("Only the room owner can do this", M.C.red)
         return False
     return True
 
@@ -412,7 +411,7 @@ def room_lock(room):
     k = str(room.rid)
     d[k] = not d.get(k)
     s.save()
-    room.say_sys("Room %s" % ("lock ho gaya - naye log nahi aa sakte" if d[k] else "khul gaya"))
+    room.say_sys("Room %s" % ("locked - new people can't join" if d[k] else "unlocked"))
 
 
 def admins(room):
@@ -422,7 +421,7 @@ def admins(room):
     lst = s.d.setdefault("admins", {}).setdefault(str(room.rid), [])
     ppl = [x for x in room.seats if x.user and x is not room.my_seat]
     mv, box = M.sheet("Administrator", 0.55)
-    box.add_widget(M.Text("Mic par kisi ko admin banayein / hatayein", 13, M.C.sub,
+    box.add_widget(M.Text("Make / remove admin on mic", 13, M.C.sub,
                           size_hint_y=None, height=dp(30)))
     col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
     col.bind(minimum_height=col.setter("height"))
@@ -443,7 +442,7 @@ def admins(room):
         b.bind(on_release=flip)
         col.add_widget(b)
     if not ppl:
-        col.add_widget(M.Text("Mic par koi aur nahi", 13, M.C.sub, size_hint_y=None,
+        col.add_widget(M.Text("No one else on mic", 13, M.C.sub, size_hint_y=None,
                               height=dp(40)))
     box.add_widget(M.scroll(col))
     mv.open()
@@ -477,7 +476,7 @@ def blacklist(room):
                                              mv.dismiss(), M.toast("%s blacklist se hata" % nm)))
         col.add_widget(b)
     if not lst:
-        col.add_widget(M.Text("Blacklist khaali hai. Kisi ki profile se add karein.", 13,
+        col.add_widget(M.Text("Blacklist is empty. Add from someone's profile.", 13,
                               M.C.sub, size_hint_y=None, height=dp(40)))
     box.add_widget(M.scroll(col))
     mv.open()
@@ -490,16 +489,16 @@ def open_inbox(room, to_uid=""):
     note = s.d.get("notice")
     if note:
         box.add_widget(M.Text("[b]Owner notice[/b]  %s" % note, 13, size_hint_y=None, height=dp(40)))
-    box.add_widget(M.Text("Aap ki ID: %s   |   Bina follow ke sirf 1 message jata hai" % s["uid"], 12,
+    box.add_widget(M.Text("Your ID: %s   |   Without follow only 1 message is allowed" % s["uid"], 12,
                           M.C.sub, size_hint_y=None, height=dp(30)))
-    to = TextInput(hint_text="Kis ID ko", text=str(to_uid), multiline=False, input_filter="int",
+    to = TextInput(hint_text="Which ID", text=str(to_uid), multiline=False, input_filter="int",
                    size_hint_y=None, height=dp(44), background_color=M.rgba(M.C.soft),
                    foreground_color=M.rgba(M.C.text))
     box.add_widget(to)
     msg = TextInput(hint_text="Message likhein...", multiline=False, size_hint_y=None, height=dp(44),
                     background_color=M.rgba(M.C.soft), foreground_color=M.rgba(M.C.text))
     box.add_widget(msg)
-    send = M.Btn("Bhejo", M.C.main)
+    send = M.Btn("Send", M.C.main)
     box.add_widget(send)
     lst = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
     lst.bind(minimum_height=lst.setter("height"))
@@ -509,10 +508,10 @@ def open_inbox(room, to_uid=""):
         def done(r, e):
             lst.clear_widgets()
             if e or r is None:
-                lst.add_widget(M.Text("Inbox load nahi hua", 12, M.C.sub, size_hint_y=None, height=dp(24)))
+                lst.add_widget(M.Text("Inbox did not load", 12, M.C.sub, size_hint_y=None, height=dp(24)))
                 return
             if not r:
-                lst.add_widget(M.Text("Koi naya paigham nahi.", 12, M.C.sub, size_hint_y=None,
+                lst.add_widget(M.Text("No new messages.", 12, M.C.sub, size_hint_y=None,
                                       height=dp(24)))
             for m_ in r:
                 lst.add_widget(M.Text("[b]%s[/b] (ID %s): %s" % (m_.get("from_name") or "?",
@@ -526,12 +525,12 @@ def open_inbox(room, to_uid=""):
 
         def done(r, e):
             if e or r is None:
-                M.toast("Server nahi mila", M.C.red)
+                M.toast("Server not found", M.C.red)
             elif r.get("ok"):
                 msg.text = ""
-                M.toast("Message bhej diya", M.C.mint)
+                M.toast("Message sent", M.C.mint)
             else:
-                M.toast(r.get("error") or "Nahi gaya", M.C.red)
+                M.toast(r.get("error") or "Not sent", M.C.red)
         M._bg_call(lambda: s.dm_send(to.text.strip(), msg.text.strip()), done)
     send.bind(on_release=do_send)
     mv.open()
