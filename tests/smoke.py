@@ -118,7 +118,7 @@ def run_all(dt):
     a = main.App.get_running_app()
     a.store["coins"] = 10000000
     seq = []
-    for tab in ("Rooms", "Games", "Family", "Me"):
+    for tab in ("Rooms", "Games", "Family", "Me", "Rooms"):
         seq.append(("tab " + tab, lambda t=tab: a.home.show(t), 0.8))
         seq.append(("shot tab " + tab, lambda t=tab: shot("tab_" + t), 0.2))
     for nm, fn in GAMES:

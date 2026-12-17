@@ -8,6 +8,8 @@ on:
 jobs:
   smoke:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,3 +28,15 @@ jobs:
         with:
           name: smoke-shots
           path: shots/*.jpg
+      - name: Push screenshots to the shots branch
+        if: always()
+        run: |
+          mkdir -p /tmp/s && cp shots/*.jpg /tmp/s/ 2>/dev/null || true
+          git config user.name ci && git config user.email ci@example.com
+          git checkout --orphan shots-tmp
+          git rm -rf --cached . >/dev/null
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp /tmp/s/*.jpg . 2>/dev/null || true
+          git add *.jpg 2>/dev/null || true
+          git commit -qm "screenshots ${{ github.run_number }}" || true
+          git push -f origin HEAD:shots

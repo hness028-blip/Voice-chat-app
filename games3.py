@@ -235,8 +235,15 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
     root.add_widget(status)
     # big round board like the reference: gold rim with team logos all round,
     # green pitch, and a 2 x 4 grid of bet boxes that always fits inside the circle
-    ring = FloatLayout(size_hint=(1, 0.54), pos_hint={"x": 0, "top": 0.85})
+    ring = FloatLayout(size_hint=(None, None))
     root.add_widget(ring)
+
+    def ring_box(*a):                    # placed by hand so it always sits in the middle
+        ring.size = (root.width, root.height * 0.52)
+        ring.x = root.x
+        ring.top = root.top - root.height * 0.15
+    root.bind(pos=ring_box, size=ring_box)
+    ring_box()
     with ring.canvas.before:
         Color(*rim_col, 1)
         rim = Ellipse()
@@ -252,12 +259,18 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
     for i, mult in enumerate(BB_MULT):
         c = Tile(A + icons[i] + ".png", "[b]X%d[/b]" % mult, "0", img=dp(28), size=19,
                  color=cell_col, orientation="horizontal", padding=(dp(6), dp(2)), spacing=dp(4))
-        c.label.color = (1, 0.92, 0.55, 1)
+        c.remove_widget(c.label)               # one line, never wraps ("X1 / 8" bug)
+        c.label = Text("[b]X%d[/b]" % mult, 17, (1, 0.92, 0.55), halign="center", wrap=False,
+                       outline_width=1, outline_color=(0, 0, 0, 0.6))
+        c.add_widget(c.label, index=1)
         c.sub.color = (1, 1, 1, 0.95)
+        c.sub.font_size = dp(11)
+        c.sub.size_hint_x = None
+        c.sub.width = dp(32)
         for w in (c.image, c.label, c.sub):
             w.size_hint_y = 1
         c.image.size_hint_x = None
-        c.image.width = dp(30)
+        c.image.width = dp(26)
         c.bind(on_release=lambda *a, i=i: bet(i))
         cells.append(c)
         grid.add_widget(c)
@@ -274,8 +287,8 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
             r = sz * 0.455
             lt.size = (sz * 0.075, sz * 0.075)
             lt.center = (cx + math.cos(ang) * r, cy + math.sin(ang) * r)
-        gh = inner * (0.80 if N > 8 else 0.70)      # stays inside the circle
-        grid.size = (gh * (0.86 if N > 8 else 1.0), gh)
+        gh = inner * (0.78 if N > 8 else 0.70)      # stays inside the circle
+        grid.size = (inner * 0.80 if N > 8 else gh, gh)
         grid.center = (cx, cy)
     ring.bind(pos=place, size=place)
     hist = BoxLayout(size_hint=(0.96, None), height=dp(36), pos_hint={"center_x": 0.5, "y": 0.2},

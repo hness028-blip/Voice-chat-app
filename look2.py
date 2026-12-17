@@ -1107,3 +1107,167 @@ def _install_more(main):
     main.VoiceChatApp.go_svip = lambda self: open_svip_page()
     # Me tab / profile button opens the full profile page
     main.open_my_profile = lambda: open_profile_page()
+    _install_home(main)
+    _install_back(main)
+
+
+# ------------------------------------------------------------------ home (Rooms tab + bars)
+ROOM_COVERS = ["bg_palace.jpg", "room_moon.jpg", "bg_galaxy.jpg", "bg_sunset.jpg", "bg_aurora.jpg",
+               "bg_city.jpg", "bg_forest.jpg", "bg_dragon.jpg"]
+DEMO_ROOMS = [("Chill Vibes", 15, "PK"), ("Shayari Night", 20, "PK"), ("Music Lounge", 15, "IN"),
+              ("Dosti Corner", 20, "PK"), ("Cricket Talk", 15, "PK"), ("Late Night Talk", 15, "AE"),
+              ("Ghazal Mehfil", 20, "PK"), ("Gaming Squad", 15, "SA")]
+
+
+def room_card(nm, rid, seats, flag, cover, online, on_join):
+    """Room card like the big apps: cover picture, dark fade, name, flag,
+    online count with a live dot, gold edge."""
+    c = Tap(orientation="vertical", size_hint_y=None, height=dp(178))
+    fl = FloatLayout()
+    fl.add_widget(Image(source=A + cover, fit_mode="cover", size_hint=(1, 1),
+                        pos_hint={"x": 0, "y": 0}))
+    shade = Widget(size_hint=(1, 0.5), pos_hint={"x": 0, "y": 0})
+    with shade.canvas:
+        Color(0, 0, 0, 0.62)
+        sr = Rectangle()
+    shade.bind(pos=lambda w, *a: setattr(sr, "pos", w.pos), size=lambda w, *a: setattr(sr, "size", w.size))
+    fl.add_widget(shade)
+    with fl.canvas.after:
+        Color(1.0, 0.78, 0.30, 0.95)
+        ln = Line(width=dp(1.3))
+    fl.bind(pos=lambda w, *a: setattr(ln, "rounded_rectangle", (w.x, w.y, w.width, w.height, dp(14))),
+            size=lambda w, *a: setattr(ln, "rounded_rectangle", (w.x, w.y, w.width, w.height, dp(14))))
+    top = BoxLayout(size_hint=(1, None), height=dp(24), pos_hint={"x": 0, "top": 1},
+                    padding=(dp(6), dp(4)), spacing=dp(4))
+    top.add_widget(pill(flag, (0.05, 0.35, 0.15), size=10))
+    top.add_widget(Widget())
+    top.add_widget(pill("Lv.%d" % (3 + abs(hash(nm)) % 20), (0.55, 0.30, 0.05), size=10,
+                        text_color=GOLD))
+    fl.add_widget(top)
+    info = BoxLayout(orientation="vertical", size_hint=(1, None), height=dp(52),
+                     pos_hint={"x": 0, "y": 0}, padding=(dp(8), dp(4)))
+    info.add_widget(Text("[b]%s[/b]" % nm, 15, (1, 1, 1), wrap=False, shorten=True))
+    r2 = BoxLayout(spacing=dp(4))
+    dot = Widget(size_hint=(None, None), size=(dp(8), dp(8)))
+    with dot.canvas:
+        Color(0.25, 0.95, 0.45, 1)
+        de = Ellipse()
+    dot.bind(pos=lambda w, *a: setattr(de, "pos", (w.x, w.y + dp(5))), size=lambda w, *a: setattr(de, "size", w.size))
+    r2.add_widget(dot)
+    r2.add_widget(Text("%d online  |  ID %s" % (online, rid), 11, (0.85, 0.85, 0.85), wrap=False))
+    info.add_widget(r2)
+    fl.add_widget(info)
+    c.add_widget(fl)
+    c.bind(on_release=lambda *a: on_join())
+    return c
+
+
+class RoomsTab2(BoxLayout):
+    def __init__(self, **kw):
+        super().__init__(orientation="vertical", **kw)
+        import random
+        a = M.app()
+        s = a.store
+        col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10),
+                        padding=(dp(10), dp(4), dp(10), dp(10)))
+        col.bind(minimum_height=col.setter("height"))
+        col.add_widget(M.banner_carousel())
+        mine = Tap(size_hint_y=None, height=dp(64), padding=(dp(10), dp(6)), spacing=dp(10))
+        round_bg(mine, (0.30, 0.18, 0.05), dp(16), line=GOLD)
+        mine.add_widget(Image(source=A + "icon.png", size_hint_x=None, width=dp(50)))
+        mb = BoxLayout(orientation="vertical")
+        mb.add_widget(Text("[b]My Room[/b]", 16, GOLD, wrap=False))
+        mb.add_widget(Text("%s  |  ID %s" % (s["room_name"], s["uid"]), 12, (0.9, 0.85, 0.75),
+                           wrap=False, shorten=True))
+        mine.add_widget(mb)
+        mine.add_widget(pill("ENTER", (0.85, 0.55, 0.10), size=12))
+        mine.bind(on_release=lambda *x: a.enter_room(s["room_name"], s["uid"], s["seats"]))
+        col.add_widget(mine)
+        grid = GridLayout(cols=2, spacing=dp(10), size_hint_y=None)
+        grid.bind(minimum_height=grid.setter("height"))
+
+        def fill(i):
+            grid.clear_widgets()
+            rooms = list(enumerate(DEMO_ROOMS))
+            if i == 1:
+                rooms = rooms[::-1]
+            elif i == 2:
+                fol = set(s.d.get("following", []))
+                rooms = [r for r in rooms if str(880100 + r[0]) in fol]
+                if not rooms:
+                    grid.add_widget(Text("Follow people to see their rooms here", 13,
+                                         (0.75, 0.75, 0.8), size_hint_y=None, height=dp(40)))
+                    grid.add_widget(Widget(size_hint_y=None, height=dp(40)))
+            for k, (nm, n, flag) in rooms:
+                rid = str(880100 + k)
+                grid.add_widget(room_card(nm, rid, n, flag, ROOM_COVERS[k % len(ROOM_COVERS)],
+                                          random.randint(8, 160),
+                                          lambda nm=nm, rid=rid, n=n: a.enter_room(nm, rid, n)))
+        col.add_widget(tab_row(["Popular", "New", "Follow"], fill, size=17))
+        col.add_widget(grid)
+        sv = ScrollView(do_scroll_x=False, bar_width=0)
+        sv.add_widget(col)
+        self.add_widget(sv)
+
+
+def _install_home(main):
+    main.RoomsTab = RoomsTab2
+    H = main.Home
+    old_draw = H.draw
+
+    def draw(self):
+        old_draw(self)
+        try:                                   # darker, cleaner top bar and bottom nav
+            top = self.box.children[-1]
+            nav = self.box.children[0]
+            for w in (top, nav):
+                w.canvas.before.clear()
+            with nav.canvas.before:
+                Color(0.06, 0.05, 0.08, 0.97)
+                r = Rectangle()
+                Color(1.0, 0.78, 0.30, 0.6)
+                ln = Line(width=dp(1))
+            nav.bind(pos=lambda w, *a: (setattr(r, "pos", w.pos), setattr(r, "size", w.size),
+                                        setattr(ln, "points", [w.x, w.top, w.right, w.top])),
+                     size=lambda w, *a: (setattr(r, "pos", w.pos), setattr(r, "size", w.size),
+                                         setattr(ln, "points", [w.x, w.top, w.right, w.top])))
+            for t in nav.children:
+                if hasattr(t, "set_color"):
+                    on = t.label.text == self.tab
+                    t.set_color((0.35, 0.22, 0.05, 0.9) if on else (0, 0, 0, 0))
+                    t.label.color = rgba(GOLD if on else (0.7, 0.7, 0.75))
+        except Exception:
+            pass
+    H.draw = draw
+
+
+# ------------------------------------------------------------------ Android back button
+def _install_back(main):
+    """Back goes one step at a time: close the open panel, then leave the page or
+    room, then go to the Rooms tab; only two quick presses on the home screen exit."""
+    import time
+    st = {"last": 0}
+
+    def on_key(win, key, *a):
+        if key not in (27, 1001):          # Android back / Esc
+            return False
+        try:
+            app = M.app()
+            mods = [w for w in Window.children if isinstance(w, ModalView)]
+            if mods:
+                mods[0].dismiss()
+                return True
+            if app.sm.current != "home":
+                app.go("home", "right")
+                return True
+            if app.home.tab != "Rooms":
+                app.home.show("Rooms")
+                return True
+            if time.time() - st["last"] < 2:
+                return False               # second quick press: let Android close the app
+            st["last"] = time.time()
+            M.toast("Press back again to exit")
+            return True
+        except Exception:
+            return True
+    Window.bind(on_keyboard=on_key)
