@@ -542,6 +542,9 @@ def blacklist(room):
 
 def open_inbox(room, to_uid=""):
     """Messages: inbox + send. Without a follow only ONE message can be sent to a person."""
+    if to_uid:                                   # a person was picked: open the real chat
+        import chat_tab
+        return chat_tab.open_thread(to_uid)
     s = M.app().store
     mv, box = M.sheet("Messages", 0.78)
     note = s.d.get("notice")

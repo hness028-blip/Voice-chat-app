@@ -1759,7 +1759,8 @@ def fruit_game():
 #  APP
 # =====================================================================
 class Home(Screen):
-    TABS = [("Rooms", "mic"), ("Games", "game_wheel"), ("Family", "family"), ("Me", "avatar")]
+    TABS = [("Rooms", "mic"), ("Games", "game_wheel"), ("Chat", "ic_msg"), ("Family", "family"),
+            ("Me", "avatar")]
 
     def __init__(self, **kw):
         super().__init__(name="home", **kw)
@@ -1784,7 +1785,9 @@ class Home(Screen):
         coin.add_widget(Text("[b]%s[/b]" % fmt(app().store["coins"]), 14, wrap=False))
         top.add_widget(coin)
         self.box.add_widget(top)
-        body = {"Rooms": RoomsTab, "Games": GamesTab, "Family": FamilyTab, "Me": MeTab}[self.tab]
+        import chat_tab
+        body = {"Rooms": RoomsTab, "Games": GamesTab, "Chat": chat_tab.ChatTab, "Family": FamilyTab,
+                "Me": MeTab}[self.tab]
         self.box.add_widget(body())
         nav = BoxLayout(size_hint_y=None, height=dp(70), padding=(dp(8), dp(6)), spacing=dp(4))
         round_bg(nav, C.card, dp(24), shadow=True)
@@ -1973,6 +1976,8 @@ ExceptionManager.add_handler(ShowErrors())
 games2.M = sys.modules[__name__]
 games3.M = sys.modules[__name__]
 room_ui.M = sys.modules[__name__]
+import chat_tab  # noqa: E402
+chat_tab.M = sys.modules[__name__]
 import look2  # noqa: E402  (room, gifts, CP, profile, room info, SVIP like the reference)
 look2.install(sys.modules[__name__])
 try:

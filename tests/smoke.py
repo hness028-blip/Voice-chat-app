@@ -118,9 +118,12 @@ def run_all(dt):
     a = main.App.get_running_app()
     a.store["coins"] = 10000000
     seq = []
-    for tab in ("Rooms", "Games", "Family", "Me", "Rooms"):
+    for tab in ("Rooms", "Games", "Chat", "Family", "Me", "Rooms"):
         seq.append(("tab " + tab, lambda t=tab: a.home.show(t), 0.8))
         seq.append(("shot tab " + tab, lambda t=tab: shot("tab_" + t), 0.2))
+    seq.append(("chat thread", lambda: main.chat_tab.open_thread("123456", "Test"), 0.8))
+    seq.append(("shot chat thread", lambda: shot("chat_thread"), 0.2))
+    seq.append(("close chat", close_modals, 0.5))
     for nm, fn in GAMES:
         seq.append(("open game " + nm, fn, 1.0))
         seq.append(("layout " + nm, lambda nm=nm: check_on_screen(nm), 0.1))
