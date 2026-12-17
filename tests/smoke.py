@@ -145,6 +145,18 @@ def run_all(dt):
         seq.append(("shot icon " + nm, lambda nm=nm: shot("room_" + nm), 0.2))
         seq.append(("press inside " + nm, lambda: [press_all(m) for m in modals()[:1]], 6.0))
         seq.append(("close " + nm, close_modals, 0.6))
+    import look2
+    for nm, fn in (("profile_me", lambda: look2.open_profile_page()),
+                   ("profile_other", lambda: a.room.open_profile(next(x for x in a.room.seats if x.user and x is not a.room.my_seat))),
+                   ("room_info", lambda: look2.open_room_info(a.room)),
+                   ("make_cp", lambda: look2.make_cp(a.room, next(x for x in a.room.seats if x.user and x is not a.room.my_seat))),
+                   ("svip", lambda: look2.open_svip_page()),
+                   ("svip8", lambda: look2.open_svip_page(8)),
+                   ("win_banner", lambda: look2.win_banner("Bounty Football", 45000))):
+        seq.append(("open " + nm, fn, 1.2))
+        seq.append(("shot " + nm, lambda nm=nm: shot(nm), 0.2))
+        seq.append(("press " + nm, lambda: [press_all(m, skip=("<", "x", "[b]<[/b]")) for m in modals()[:1]], 1.0))
+        seq.append(("close " + nm, close_modals, 0.6))
     seq.append(("leave room", lambda: a.go("home", "right"), 1.0))
     run_seq(seq, 0)
 

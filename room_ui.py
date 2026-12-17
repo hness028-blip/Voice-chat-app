@@ -350,7 +350,7 @@ def next_wallpaper(room):
 
 
 def apply_wallpaper(room):
-    wp = M.app().store.d.get("wallpaper", WALLPAPERS[0])
+    wp = M.app().store.d.get("wallpaper", "bg_palace.jpg")   # dark gold room by default
     try:
         room._bg.source = M.A + wp
     except Exception:

@@ -203,14 +203,14 @@ def fruit_wheel():
 
 
 # =================================================================== Bounty Ball
-BB_MULT = [2, 5, 8, 18, 66, 50, 100, 88]       # team_0 ... team_7
+BB_MULT = [2, 5, 8, 18, 66, 50, 100, 88, 30, 20]   # 10 boxes like the reference
 GREEDY = ["gift_cake", "gift_heart", "gift_rose", "gift_star", "gift_diamond", "gift_crown",
           "gift_car", "gift_rocket"]
 GREEDY_MULT = [5, 5, 5, 10, 15, 25, 35, 45]
 
 
 def bounty_ball():
-    _ring_game("Bounty Ball", "bg_stadium.jpg", ["team_%d" % i for i in range(8)], BB_MULT,
+    _ring_game("BOUNTY FOOTBALL", "bg_stadium.jpg", ["team_%d" % (i % 8) for i in range(10)], BB_MULT,
                (0.95, 0.6, 0.1), (0.12, 0.42, 0.2), (0.10, 0.35, 0.16, 0.9))
 
 
@@ -223,14 +223,19 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
     BB_MULT = mults
     s = M.app().store
     mv, root = _panel(bg, 1.0)
-    refresh = _top_bar(root, title, mv)
-    st = {"chip": 500, "bets": [0] * 8, "hist": []}
+    refresh = _top_bar(root, "", mv)
+    N = len(mults)
+    st = {"chip": 500, "bets": [0] * N, "hist": [], "last": None}
+    # big game title like the reference logo
+    root.add_widget(Text("[b]%s[/b]" % title, 30, (1, 0.85, 0.25), halign="center", wrap=False,
+                         size_hint=(1, None), height=dp(44), pos_hint={"x": 0, "top": 0.935},
+                         outline_width=3, outline_color=(0.10, 0.20, 0.60, 1)))
     status = Text("", 20, (1, 0.9, 0.3), halign="center", size_hint=(1, None), height=dp(32),
-                  pos_hint={"x": 0, "top": 0.915}, outline_width=2, outline_color=(0, 0, 0, 1))
+                  pos_hint={"x": 0, "top": 0.885}, outline_width=2, outline_color=(0, 0, 0, 1))
     root.add_widget(status)
     # big round board like the reference: gold rim with team logos all round,
     # green pitch, and a 2 x 4 grid of bet boxes that always fits inside the circle
-    ring = FloatLayout(size_hint=(1, 0.6), pos_hint={"x": 0, "top": 0.875})
+    ring = FloatLayout(size_hint=(1, 0.54), pos_hint={"x": 0, "top": 0.85})
     root.add_widget(ring)
     with ring.canvas.before:
         Color(*rim_col, 1)
@@ -239,13 +244,13 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
         pitch = Ellipse()
     lights, cells = [], []
     for i in range(16):                      # logos round the rim; they light up in turn
-        lt = Image(source=A + icons[i % 8] + ".png", size_hint=(None, None), fit_mode="contain")
+        lt = Image(source=A + icons[i % N] + ".png", size_hint=(None, None), fit_mode="contain")
         lt.opacity = 0.55
         ring.add_widget(lt)
         lights.append(lt)
-    grid = GridLayout(cols=2, rows=4, spacing=dp(3), size_hint=(None, None))
+    grid = GridLayout(cols=2, rows=(N + 1) // 2, spacing=dp(2), size_hint=(None, None))
     for i, mult in enumerate(BB_MULT):
-        c = Tile(A + icons[i] + ".png", "[b]x%d[/b]" % mult, "0", img=dp(30), size=17,
+        c = Tile(A + icons[i] + ".png", "[b]X%d[/b]" % mult, "0", img=dp(28), size=19,
                  color=cell_col, orientation="horizontal", padding=(dp(6), dp(2)), spacing=dp(4))
         c.label.color = (1, 0.92, 0.55, 1)
         c.sub.color = (1, 1, 1, 0.95)
@@ -269,20 +274,57 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
             r = sz * 0.455
             lt.size = (sz * 0.075, sz * 0.075)
             lt.center = (cx + math.cos(ang) * r, cy + math.sin(ang) * r)
-        grid.size = (inner * 0.70, inner * 0.70)    # a square inside the circle never pokes out
+        gh = inner * (0.80 if N > 8 else 0.70)      # stays inside the circle
+        grid.size = (gh * (0.86 if N > 8 else 1.0), gh)
         grid.center = (cx, cy)
     ring.bind(pos=place, size=place)
     hist = BoxLayout(size_hint=(0.96, None), height=dp(36), pos_hint={"center_x": 0.5, "y": 0.2},
                      spacing=dp(2), padding=(dp(6), dp(2)))
     round_bg(hist, (0.05, 0.25, 0.1, 0.9), dp(12), line=(1, 0.8, 0.3))
     root.add_widget(hist)
-    inv = Text("", 13, C.white, halign="center", size_hint=(1, None), height=dp(22),
-               pos_hint={"x": 0, "y": 0.245}, outline_width=1, outline_color=(0, 0, 0, 1))
-    root.add_widget(inv)
+    info = BoxLayout(size_hint=(0.94, None), height=dp(22), pos_hint={"center_x": 0.5, "y": 0.245})
+    tot = Text("", 13, C.white, wrap=False, outline_width=1, outline_color=(0, 0, 0, 1))
+    inv = Text("", 13, C.white, halign="right", wrap=False, outline_width=1,
+               outline_color=(0, 0, 0, 1))
+    info.add_widget(tot)
+    info.add_widget(inv)
+    root.add_widget(info)
+    rno = Text("", 12, C.white, wrap=False, size_hint=(0.6, None), height=dp(20),
+               pos_hint={"x": 0.03, "y": 0.27}, outline_width=1, outline_color=(0, 0, 0, 1))
+    root.add_widget(rno)
+    rep = Btn("REPEAT", (0.75, 0.75, 0.78), (0.3, 0.3, 0.3), 12, size_hint=(None, None),
+              width=dp(76), height=dp(34), pos_hint={"right": 0.98, "y": 0.27})
+    root.add_widget(rep)
+
+    def repeat(*a):
+        if not st["last"]:
+            M.toast("No last bet yet")
+            return
+        for i, v in enumerate(st["last"]):
+            while v > 0 and not rnd.busy:
+                if not s.spend(min(v, st["chip"])):
+                    M.toast("Not enough coins", C.red)
+                    return
+                st["bets"][i] += min(v, st["chip"])
+                v -= st["chip"]
+            cells[i].sub.text = fmt(st["bets"][i])
+        show_inv()
+        refresh()
+    rep.bind(on_release=repeat)
+    st["others"] = 0
+
+    def crowd(dt):                       # other players' bets keep adding up during a round
+        if not rnd.busy:
+            st["others"] += random.choice([500, 2500, 5000, 25000])
+            show_inv()
+    ev_crowd = Clock.schedule_interval(crowd, 0.7)
     _chip_row(root, st, 0.08)
 
     def show_inv():
-        inv.text = "My bet: %s" % fmt(sum(st["bets"]))
+        inv.text = "My invest: %s" % fmt(sum(st["bets"]))
+        tot.text = "Total invest: %s" % fmt(st.get("others", 0) + sum(st["bets"]))
+        r_ = st.get("rnd")
+        rno.text = "NO.%d" % r_.no if r_ else ""
 
     def bet(i):
         if rnd.busy:
@@ -303,16 +345,16 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
         if picks and s.win(1.4 / BB_MULT[random.choice(picks)] * 2):
             win_i = random.choice(picks)
         else:
-            win_i = random.choices(range(8), weights=weights)[0]
-            if picks and win_i in picks and len(picks) < 8:
-                win_i = random.choice([k for k in range(8) if k not in picks])
-        steps = 24 + win_i
+            win_i = random.choices(range(N), weights=weights)[0]
+            if picks and win_i in picks and len(picks) < N:
+                win_i = random.choice([k for k in range(N) if k not in picks])
+        steps = 3 * N + win_i
         cnt = {"n": 0}
 
         def step(dt):
-            k = cnt["n"] % 8
+            k = cnt["n"] % N
             for j, lt in enumerate(lights):
-                lt.opacity = 1 if j % 8 == k else 0.45
+                lt.opacity = 1 if j % N == k else 0.45
             for j, c in enumerate(cells):
                 c.set_color((0.95, 0.75, 0.2, 0.95) if j == k else cell_col)
             cnt["n"] += 1
@@ -329,7 +371,16 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
                                       width=dp(30)), index=0)
                 while len(hist.children) > 10:
                     hist.remove_widget(hist.children[-1])
-                st["bets"] = [0] * 8
+                if total:
+                    st["last"] = list(st["bets"])
+                if win >= 10000:
+                    try:
+                        import look2
+                        look2.win_banner(title.title(), win)
+                    except Exception:
+                        pass
+                st["bets"] = [0] * N
+                st["others"] = 0
                 for c in cells:
                     c.sub.text = "0"
                 show_inv()
@@ -340,8 +391,9 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
             Clock.schedule_once(step, 0.05 + (cnt["n"] / float(steps)) ** 3 * 0.35)
         step(0)
     rnd = _Round(status, spin)
+    st["rnd"] = rnd
     show_inv()
-    mv.bind(on_dismiss=lambda *a: rnd.stop())
+    mv.bind(on_dismiss=lambda *a: (rnd.stop(), ev_crowd.cancel()))
     mv.open()
 
 

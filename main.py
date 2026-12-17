@@ -949,6 +949,8 @@ class MeTab(BoxLayout):
         lv = s.svip()
         col = vbox(spacing=dp(12))
         top = Card(orientation="horizontal", size_hint_y=None, height=dp(120))
+        top.bind(on_touch_up=lambda w, t: w.collide_point(*t.pos) and not t.is_mouse_scrolling
+                 and abs(t.dy) < dp(8) and look2.open_profile_page())
         av = FloatLayout(size_hint_x=None, width=dp(96))
         ring = Dot(C.gold if s.has("Avatar frame") else C.soft, size_hint=(None, None),
                    size=(dp(88), dp(88)))
@@ -1962,6 +1964,8 @@ ExceptionManager.add_handler(ShowErrors())
 games2.M = sys.modules[__name__]
 games3.M = sys.modules[__name__]
 room_ui.M = sys.modules[__name__]
+import look2  # noqa: E402  (room, gifts, CP, profile, room info, SVIP like the reference)
+look2.install(sys.modules[__name__])
 
 if __name__ == "__main__":
     try:
