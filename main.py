@@ -1,7 +1,10 @@
 # Voice Chat App - first build (design + rooms + gifts + coins + SVIP + family + games).
 # Real voice between phones comes later with a voice service (e.g. Agora).
 import random
+import sys
 import traceback
+
+import games2
 
 from kivy.animation import Animation
 from kivy.app import App
@@ -101,10 +104,10 @@ class Seat(BoxLayout):
             self.holder.add_widget(w)
         self.holder.bind(pos=self._place, size=self._place)
         self.add_widget(self.holder)
-        self.name = Text(str(n), 11, C.sub, halign="center", wrap=False,
+        self.name = Text(str(n), 11, C.white, halign="center", wrap=False,
                          size_hint_y=None, height=dp(15), shorten=True)
         self.add_widget(self.name)
-        self.heart = Text("[color=ff6f9c]<3[/color] 0", 10, C.sub, halign="center", wrap=False,
+        self.heart = Text("[color=ffd36b]<3[/color] 0", 10, C.white, halign="center", wrap=False,
                           size_hint_y=None, height=dp(14))
         self.add_widget(self.heart)
 
@@ -145,7 +148,7 @@ class Seat(BoxLayout):
 
     def add_hearts(self, n):
         self.hearts += n
-        self.heart.text = "[color=ff6f9c]<3[/color] %s" % fmt(self.hearts)
+        self.heart.text = "[color=ffd36b]<3[/color] %s" % fmt(self.hearts)
 
     def show_emoji(self, e):
         self.emo.source = A + "emo_%s.png" % e
@@ -162,6 +165,12 @@ class Seat(BoxLayout):
 class RoomScreen(Screen):
     def __init__(self, **kw):
         super().__init__(name="room", **kw)
+        with self.canvas.before:
+            from kivy.graphics import Color as _C, Rectangle as _R
+            _C(1, 1, 1, 1)
+            self._bg = _R(source=A + "room_bg.jpg")
+        self.bind(pos=lambda *a: setattr(self._bg, "pos", self.pos),
+                  size=lambda *a: setattr(self._bg, "size", self.size))
         self.fx = FloatLayout()
         self.body = vbox(spacing=dp(8), padding=(dp(10), dp(10)))
         self.fx.add_widget(self.body)
@@ -642,7 +651,11 @@ class GamesTab(BoxLayout):
         for pic, nm, sub, fn in (("game_wheel", "Lucky Wheel", "x1.5 - x5", wheel_game),
                                  ("game_football", "Penalty Kick", "Goal = x2", football_game),
                                  ("game_race", "Speed Race", "Jeet = x3", race_game),
-                                 ("game_fruit", "Fruit Pick", "Sahi = x2.5", fruit_game)):
+                                 ("game_fruit", "Fruit Pick", "Sahi = x2.5", fruit_game),
+                                 ("game_slot", "Lucky 777", "Jackpot x20", games2.slot_game),
+                                 ("game_dragon", "Dragon Tiger", "x2 / Tie x8",
+                                  games2.dragon_game),
+                                 ("game_greedy", "Greedy", "x5 - x45", games2.greedy_game)):
             tl = Tile(A + pic + ".png", nm, sub, img=dp(96), size=15, size_hint_y=None,
                       height=dp(170))
             tl.bind(on_release=lambda *a, f=fn: f())
@@ -795,6 +808,19 @@ class MeTab(BoxLayout):
             top.add_widget(Image(source=A + "svip%d.png" % lv, size_hint_x=None, width=dp(64)))
         col.add_widget(top)
 
+        cards = BoxLayout(size_hint_y=None, height=dp(100), spacing=dp(10))
+        for title, val, col, scr, pic_ in (("Balance", fmt(s["coins"]), (0.16, 0.22, 0.36), "wallet",
+                                            "coin"),
+                                           ("SVIP", ("SVIP%d" % lv) if lv else "GO", (0.55, 0.1, 0.16),
+                                            "svip", "svip%d" % max(1, lv))):
+            cb = Tile(A + pic_ + ".png", "[b]%s[/b]" % title, val, img=dp(44), size=16,
+                      color=col)
+            cb.label.color = (1, 0.85, 0.45, 1)
+            if hasattr(cb, "sub"):
+                cb.sub.color = (1, 1, 1, 1)
+            cb.bind(on_release=lambda *a, scr=scr: app().open_named(scr))
+            cards.add_widget(cb)
+        col.add_widget(cards)
         vip = Card(color=C.two, orientation="horizontal", size_hint_y=None, height=dp(96))
         t = BoxLayout(orientation="vertical")
         t.add_widget(Text("[b]%s[/b]" % ("SVIP%d" % lv if lv else "SVIP"), 24, C.white))
@@ -1473,6 +1499,7 @@ class ShowErrors(ExceptionHandler):
 
 
 ExceptionManager.add_handler(ShowErrors())
+games2.M = sys.modules[__name__]
 
 if __name__ == "__main__":
     try:
