@@ -30,6 +30,7 @@ from ui import (THEMES, Bar, Btn, C, Card, Dot, SpinImage, Text, Tile, fmt, hexc
                 rgba, round_bg)
 
 A = "assets/"
+Window.softinput_mode = "below_target"      # keyboard never hides the text box
 BOTS = [("Sara", 1), ("Ali", 3), ("Hina", 0), ("Bilal", 2)]
 
 

@@ -121,7 +121,7 @@ def fruit_wheel():
     mv, root = _panel("bg_palace.jpg", 0.78)
     refresh = _top_bar(root, "Fruit Wheel", mv)
     st = {"chip": 500, "bets": {"melon": 0, "seven": 0, "plum": 0}, "hist": []}
-    holder = FloatLayout(size_hint=(1, 0.5), pos_hint={"x": 0, "top": 0.9})
+    holder = FloatLayout(size_hint=(1, 0.5), pos_hint={"x": 0, "y": 0.4})
     wheel = SpinImage(source=A + "fruit_wheel.png", size_hint=(None, None))
     pointer = Image(source=A + "pointer.png", size_hint=(None, None))
     holder.add_widget(wheel)
@@ -224,7 +224,7 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
     mv, root = _panel(bg, 0.82)
     refresh = _top_bar(root, title, mv)
     st = {"chip": 500, "bets": [0] * 8, "hist": []}
-    ring = FloatLayout(size_hint=(1, 0.58), pos_hint={"x": 0, "top": 0.91})
+    ring = FloatLayout(size_hint=(1, 0.58), pos_hint={"x": 0, "y": 0.33})
     root.add_widget(ring)
     with ring.canvas.before:
         Color(*rim_col, 1)
@@ -247,6 +247,8 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
                  color=cell_col, orientation="horizontal")
         c.label.color = (1, 0.9, 0.5, 1)
         c.sub.color = (1, 1, 1, 0.9)
+        c.image.size_hint_x = None           # picture keeps its size, the text gets the rest
+        c.image.width = dp(34)
         c.bind(on_release=lambda *a, i=i: bet(i))
         cells.append(c)
         grid.add_widget(c)
@@ -263,7 +265,7 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
             r = sz * 0.47
             lt.size = (sz * 0.08, sz * 0.08)
             lt.center = (cx + math.cos(ang) * r, cy + math.sin(ang) * r)
-        grid.size = (inner * 0.68, inner * 0.68)
+        grid.size = (inner * 0.80, inner * 0.80)
         grid.center = (cx, cy)
     ring.bind(pos=place, size=place)
     status = Text("", 22, (1, 0.9, 0.3), halign="center", size_hint=(1, None), height=dp(34),
@@ -352,7 +354,7 @@ def greedy2():
     mv, root = _panel("bg_jungle.jpg", 0.9)
     refresh = _top_bar(root, "Greedy", mv)
     st = {"chip": 500, "bets": [0] * 8}
-    ring = FloatLayout(size_hint=(1, 0.6), pos_hint={"x": 0, "top": 0.92})
+    ring = FloatLayout(size_hint=(1, 0.6), pos_hint={"x": 0, "y": 0.32})
     root.add_widget(ring)
     with ring.canvas.before:
         Color(0.55, 0.12, 0.10, 0.9)
@@ -468,7 +470,7 @@ def dragon_tiger():
     refresh = _top_bar(root, "Dragon Tiger", mv)
     st = {"chip": 500, "bets": {"dragon": 0, "tie": 0, "tiger": 0}}
     PAY = {"dragon": 2, "tie": 8, "tiger": 2}
-    table = FloatLayout(size_hint=(1, 0.3), pos_hint={"x": 0, "top": 0.8})
+    table = FloatLayout(size_hint=(1, 0.3), pos_hint={"x": 0, "y": 0.5})
     root.add_widget(table)
     cards = {}
     for key, pic, x in (("dragon", "card_red", 0.22), ("tiger", "card_blue", 0.78)):
