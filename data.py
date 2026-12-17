@@ -1,0 +1,182 @@
+# Everything the app remembers (coins, SVIP, family ...) and the owner's
+# control settings (winning rate, lucky backup). For now it is saved on the
+# phone; later the same numbers will come from the owner's server.
+import json
+import os
+import random
+import threading
+import time
+
+SVIP_NEED = [50000, 200000, 600000, 1500000, 4000000, 10000000, 25000000]
+
+SVIP_PERKS = [
+    # (unlocks at SVIP level, perk name)
+    (1, "SVIP medal"), (1, "Colored name"), (1, "Avatar frame"),
+    (2, "Colored ID"), (2, "Upgrade announcement"), (2, "Entry sparkle"),
+    (3, "Colored room name"), (3, "Seat glow"), (3, "Profile card"),
+    (4, "Entry vehicle"), (4, "Room banner"), (4, "30-seat room"),
+    (5, "SVIP gifts"), (5, "Event promotion"), (5, "Kick protection"),
+    (6, "Special homepage"), (6, "Custom ID"), (6, "Hide in room"),
+    (7, "Golden crown entry"), (7, "VIP support"), (7, "All perks"),
+]
+
+GIFTS = [
+    # id, name, price, picture
+    ("heart", "Heart", 10, "gift_heart"),
+    ("rose", "Rose", 50, "gift_rose"),
+    ("star", "Star", 199, "gift_star"),
+    ("cake", "Cake", 499, "gift_cake"),
+    ("diamond", "Diamond", 999, "gift_diamond"),
+    ("crown", "Crown", 2999, "gift_crown"),
+    ("car", "Sports Car", 9999, "gift_car"),
+    ("rocket", "Rocket", 29999, "gift_rocket"),
+]
+
+LUCKY_GIFTS = [
+    ("clover", "Lucky Clover", 20, "gift_clover"),
+    ("lucky", "Lucky Box", 100, "gift_lucky"),
+    ("lstar", "Lucky Star", 500, "gift_star"),
+]
+
+EMOJIS = ["smile", "laugh", "love", "wink", "cool", "wow", "kiss", "star", "sad", "oops"]
+
+PACKS = [  # Pakistani rupees -> coins (1,000 Rs = 50,000 coins)
+    (200, 10000), (500, 25000), (1000, 50000), (2500, 125000), (5000, 250000), (10000, 500000),
+]
+
+FAMILY_REWARDS = [(2, 2000), (3, 5000), (5, 20000), (8, 50000), (10, 100000)]
+
+TASKS = [
+    ("gift", "Aaj 1 gift bhejein", 300),
+    ("game", "Aaj 1 game khelein", 300),
+    ("mic", "Mic par baithein", 200),
+    ("emoji", "Mic par emoji bhejein", 100),
+]
+
+DEFAULT_ADMIN = {
+    "win_rate": 0.45,       # games: chance of winning (0.0 - 1.0)
+    "lucky_backup": 0.60,   # lucky gifts: on average this part of the price comes back
+    "server": "",           # owner's control server (later)
+}
+
+
+class Store:
+    def __init__(self, folder):
+        self.path = os.path.join(folder, "voicechat_data.json")
+        self.d = {
+            "name": "ShutUp", "uid": str(random.randint(100000, 999999)),
+            "coins": 20000, "recharged": 0, "sent": 0, "received": 0,
+            "family": "", "family_exp": 0, "family_claimed": [],
+            "checkin": "", "tasks_day": "", "tasks_done": [], "tasks_claimed": [],
+            "seats": 15, "theme": "Pink", "room_name": "ShutUp Room",
+        }
+        self.admin = dict(DEFAULT_ADMIN)
+        try:
+            with open(self.path) as f:
+                self.d.update(json.load(f))
+        except Exception:
+            pass
+        here = os.path.dirname(os.path.abspath(__file__))
+        try:
+            with open(os.path.join(here, "admin.json")) as f:
+                self.admin.update(json.load(f))
+        except Exception:
+            pass
+        self._new_day()
+        threading.Thread(target=self._fetch_admin, daemon=True).start()
+
+    def _fetch_admin(self):
+        url = self.admin.get("server")
+        if not url:
+            return
+        try:
+            import ssl
+            import urllib.request
+            try:
+                import certifi
+                ctx = ssl.create_default_context(cafile=certifi.where())
+            except Exception:
+                ctx = None
+            req = urllib.request.Request(url.rstrip("/") + "/vc/settings",
+                                         headers={"User-Agent": "VoiceChatApp"})
+            with urllib.request.urlopen(req, timeout=8, context=ctx) as r:
+                self.admin.update(json.loads(r.read().decode()))
+        except Exception:
+            pass
+
+    def save(self):
+        try:
+            with open(self.path, "w") as f:
+                json.dump(self.d, f)
+        except Exception:
+            pass
+
+    def __getitem__(self, k):
+        return self.d[k]
+
+    def __setitem__(self, k, v):
+        self.d[k] = v
+        self.save()
+
+    # ----- coins -----
+    def spend(self, n):
+        if self.d["coins"] < n:
+            return False
+        self["coins"] = self.d["coins"] - n
+        return True
+
+    def add(self, n):
+        self["coins"] = self.d["coins"] + int(n)
+
+    # ----- SVIP -----
+    def svip(self):
+        lv = 0
+        for i, need in enumerate(SVIP_NEED):
+            if self.d["recharged"] >= need:
+                lv = i + 1
+        return lv
+
+    def has(self, perk):
+        lv = self.svip()
+        return any(p == perk and l <= lv for l, p in SVIP_PERKS)
+
+    # ----- family -----
+    def fam_level(self):
+        exp, lv = self.d["family_exp"], 1
+        while exp >= 2000 * lv * lv:
+            lv += 1
+        return lv
+
+    def fam_progress(self):
+        lv = self.fam_level()
+        lo, hi = 2000 * (lv - 1) ** 2, 2000 * lv * lv
+        return (self.d["family_exp"] - lo) / float(hi - lo), hi
+
+    # ----- daily tasks -----
+    def _new_day(self):
+        today = time.strftime("%Y-%m-%d")
+        if self.d.get("tasks_day") != today:
+            self.d.update(tasks_day=today, tasks_done=[], tasks_claimed=[])
+            self.save()
+
+    def task(self, key):
+        self._new_day()
+        if key not in self.d["tasks_done"]:
+            self.d["tasks_done"].append(key)
+            self.save()
+
+    # ----- owner controlled luck -----
+    def win(self, scale=1.0):
+        return random.random() < float(self.admin.get("win_rate", 0.45)) * scale
+
+    def lucky_return(self, price):
+        """Lucky gift: how many coins come back. Average = lucky_backup x price."""
+        b = float(self.admin.get("lucky_backup", 0.6))
+        r = random.random()
+        if r < b * 0.02:
+            return price * 20, 20
+        if r < b * 0.02 + b * 0.04:
+            return price * 5, 5
+        if r < b * 0.02 + b * 0.04 + b * 0.20:
+            return price * 2, 2
+        return 0, 0

@@ -1,0 +1,1253 @@
+# Voice Chat App - first build (design + rooms + gifts + coins + SVIP + family + games).
+# Real voice between phones comes later with a voice service (e.g. Agora).
+import random
+import traceback
+
+from kivy.animation import Animation
+from kivy.app import App
+from kivy.clock import Clock
+from kivy.core.window import Window
+from kivy.metrics import dp
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.image import Image
+from kivy.uix.modalview import ModalView
+from kivy.uix.screenmanager import NoTransition, Screen, ScreenManager, SlideTransition
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.textinput import TextInput
+from kivy.uix.widget import Widget
+
+from data import (EMOJIS, FAMILY_REWARDS, GIFTS, LUCKY_GIFTS, PACKS, SVIP_NEED,
+                  SVIP_PERKS, TASKS, Store)
+from ui import (THEMES, Bar, Btn, C, Card, Dot, SpinImage, Text, Tile, fmt, hexc,
+                rgba, round_bg)
+
+A = "assets/"
+BOTS = [("Sara", 1), ("Ali", 3), ("Hina", 0), ("Bilal", 2)]
+
+
+def app():
+    return App.get_running_app()
+
+
+def scroll(child):
+    sv = ScrollView(do_scroll_x=False, bar_width=dp(3))
+    child.size_hint_y = None
+    child.bind(minimum_height=child.setter("height"))
+    sv.add_widget(child)
+    return sv
+
+
+def vbox(**kw):
+    kw.setdefault("orientation", "vertical")
+    kw.setdefault("spacing", dp(10))
+    kw.setdefault("padding", dp(14))
+    return BoxLayout(**kw)
+
+
+def toast(msg, color=None):
+    root = app().root
+    lab = Text(msg, 14, C.white, bold=True, halign="center", wrap=False,
+               size_hint=(None, None), padding=(dp(18), dp(10)))
+    lab.texture_update()
+    lab.size = (min(Window.width - dp(40), lab.texture_size[0] + dp(36)), dp(44))
+    lab.pos = ((Window.width - lab.width) / 2, dp(110))
+    round_bg(lab, rgba(color or C.text, 0.9), dp(22))
+    root.add_widget(lab)
+    Clock.schedule_once(lambda dt: Animation(opacity=0, d=0.4).start(lab), 1.8)
+    Clock.schedule_once(lambda dt: root.remove_widget(lab), 2.3)
+
+
+def name_markup(name, store):
+    """Colored name for SVIP 1+."""
+    if store.has("Colored name"):
+        return "[color=%s]%s[/color]" % (hexc(C.main), name)
+    return name
+
+
+def sheet(title, height=0.72):
+    """A white panel that slides up from the bottom."""
+    mv = ModalView(size_hint=(0.97, height), background="",
+                   background_color=(0.2, 0.15, 0.3, 0.25), auto_dismiss=True)
+    box = vbox(spacing=dp(10), padding=(dp(14), dp(12)))
+    round_bg(box, C.white, dp(26))
+    head = BoxLayout(size_hint_y=None, height=dp(36))
+    head.add_widget(Text("[b]%s[/b]" % title, 18))
+    close = Btn("x", C.soft, C.text, size=16, size_hint=(None, None), width=dp(36), height=dp(36))
+    close.bind(on_release=lambda *a: mv.dismiss())
+    head.add_widget(close)
+    box.add_widget(head)
+    mv.add_widget(box)
+    return mv, box
+
+
+# =====================================================================
+#  ROOM
+# =====================================================================
+class Seat(BoxLayout):
+    def __init__(self, room, n, **kw):
+        super().__init__(orientation="vertical", size_hint_y=None, height=dp(96),
+                         spacing=dp(1), **kw)
+        self.room, self.n, self.user, self.hearts = room, n, None, 0
+        self.holder = FloatLayout(size_hint_y=None, height=dp(62))
+        self.ring = Dot(C.soft, size_hint=(None, None), size=(dp(60), dp(60)))
+        self.pic = Image(source=A + "seat.png", size_hint=(None, None), size=(dp(44), dp(44)))
+        self.emo = Image(source=A + "emo_smile.png", size_hint=(None, None),
+                         size=(dp(42), dp(42)), opacity=0)
+        for w in (self.ring, self.pic, self.emo):
+            self.holder.add_widget(w)
+        self.holder.bind(pos=self._place, size=self._place)
+        self.add_widget(self.holder)
+        self.name = Text(str(n), 11, C.sub, halign="center", wrap=False,
+                         size_hint_y=None, height=dp(15), shorten=True)
+        self.add_widget(self.name)
+        self.heart = Text("[color=ff6f9c]<3[/color] 0", 10, C.sub, halign="center", wrap=False,
+                          size_hint_y=None, height=dp(14))
+        self.add_widget(self.heart)
+
+    def _place(self, *a):
+        cx, cy = self.holder.center
+        self.ring.center = (cx, cy)
+        self.pic.center = (cx, cy)
+        self.emo.center = (cx + dp(18), cy + dp(14))
+
+    def on_touch_up(self, t):
+        if self.collide_point(*t.pos) and t.grab_current is None:
+            self.room.seat_tapped(self)
+            return True
+        return super().on_touch_up(t)
+
+    def set_user(self, user, svip=0, me=False):
+        self.user = user
+        if user is None:
+            self.pic.source = A + "seat.png"
+            self.pic.size = (dp(44), dp(44))
+            self.ring._c.rgba = rgba(C.soft)
+            self.name.text = str(self.n)
+        else:
+            self.pic.source = A + "avatar.png"
+            self.pic.size = (dp(54), dp(54))
+            self.ring._c.rgba = rgba(C.gold if svip >= 1 else (C.main if me else C.two))
+            self.name.text = ("[b]%s[/b]" % user) if me else user
+        self._place()
+
+    def add_hearts(self, n):
+        self.hearts += n
+        self.heart.text = "[color=ff6f9c]<3[/color] %s" % fmt(self.hearts)
+
+    def show_emoji(self, e):
+        self.emo.source = A + "emo_%s.png" % e
+        Animation.cancel_all(self.emo)
+        self.emo.opacity = 1
+        self.emo.size = (dp(10), dp(10))
+        self._place()
+        a = Animation(size=(dp(46), dp(46)), d=0.35, t="out_back") + \
+            Animation(d=2.0) + Animation(opacity=0, d=0.4)
+        a.bind(on_progress=lambda *x: self._place())
+        a.start(self.emo)
+
+
+class RoomScreen(Screen):
+    def __init__(self, **kw):
+        super().__init__(name="room", **kw)
+        self.fx = FloatLayout()
+        self.body = vbox(spacing=dp(8), padding=(dp(10), dp(10)))
+        self.fx.add_widget(self.body)
+        self.add_widget(self.fx)
+        self.my_seat = None
+
+    def open_room(self, title, rid, seats):
+        self.title, self.rid, self.nseats = title, rid, seats
+        self.build()
+
+    # ----- layout -----
+    def build(self):
+        s = app().store
+        b = self.body
+        b.clear_widgets()
+        self.my_seat = None
+        top = Card(size_hint_y=None, height=dp(64), padding=(dp(10), dp(8)))
+        back = Btn("<", C.soft, C.text, 18, size_hint=(None, None), width=dp(42), height=dp(42))
+        back.bind(on_release=lambda *a: app().go("home", "right"))
+        top.add_widget(back)
+        info = BoxLayout(orientation="vertical")
+        title = self.title
+        if s.has("Colored room name"):
+            title = "[color=%s]%s[/color]" % (hexc(C.main), title)
+        info.add_widget(Text("[b]%s[/b]" % title, 16, wrap=False, shorten=True))
+        info.add_widget(Text("ID: %s   |   online %d" % (self.rid, 1 + len(BOTS)), 11, C.sub,
+                             wrap=False))
+        top.add_widget(info)
+        seats_btn = Btn("%d seats" % self.nseats, C.soft, C.text, 12,
+                        size_hint=(None, None), width=dp(84), height=dp(38))
+        seats_btn.bind(on_release=lambda *a: self.change_seats())
+        top.add_widget(seats_btn)
+        b.add_widget(top)
+
+        grid = GridLayout(cols=5, spacing=(dp(4), dp(2)), padding=(0, dp(4)))
+        self.seats = []
+        for i in range(self.nseats):
+            st = Seat(self, i + 1)
+            self.seats.append(st)
+            grid.add_widget(st)
+        sv = scroll(grid)
+        sv.size_hint_y = None
+        rows = (self.nseats + 4) // 5
+        sv.height = min(dp(98) * rows + dp(8), Window.height * 0.42)
+        b.add_widget(sv)
+        free = list(range(1, self.nseats))
+        random.shuffle(free)
+        for (nm, lv), i in zip(BOTS, free):
+            self.seats[i].set_user(nm, lv)
+
+        chat_card = Card(color=C.soft, shadow=False, padding=dp(10))
+        self.chat = BoxLayout(orientation="vertical", spacing=dp(4))
+        self.chat_sv = scroll(self.chat)
+        chat_card.add_widget(self.chat_sv)
+        b.add_widget(chat_card)
+        self.say_sys("Room mein khush aamdeed! Achhi baat karein, sab ki izzat karein.")
+        if s.svip() >= 2:
+            self.say_sys("SVIP%d %s room mein aaye!" % (s.svip(), s["name"]))
+
+        bar = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(6))
+        self.inp = TextInput(hint_text="Kuch likhein...", multiline=False, font_size=dp(15),
+                             background_color=rgba(C.white), foreground_color=rgba(C.text),
+                             padding=(dp(12), dp(14)), cursor_color=rgba(C.main))
+        self.inp.bind(on_text_validate=lambda *a: self.send_text())
+        bar.add_widget(self.inp)
+        for label, fn, col in (("Emoji", self.open_emojis, C.two),
+                               ("Gift", self.open_gifts, C.main)):
+            bt = Btn(label, col, size=13, size_hint=(None, None), width=dp(66), height=dp(48))
+            bt.bind(on_release=lambda *a, f=fn: f())
+            bar.add_widget(bt)
+        b.add_widget(bar)
+        Clock.unschedule(self.bot_tick)
+        Clock.schedule_interval(self.bot_tick, 6)
+
+    def on_leave(self, *a):
+        Clock.unschedule(self.bot_tick)
+
+    def change_seats(self):
+        opts = [15, 20, 30]
+        n = opts[(opts.index(self.nseats) + 1) % 3] if self.nseats in opts else 15
+        if n == 30 and not app().store.has("30-seat room"):
+            toast("30 seats SVIP4 se khulti hain")
+            n = 15
+        self.nseats = n
+        app().store["seats"] = n
+        self.build()
+
+    # ----- chat -----
+    def add_line(self, markup, color=None):
+        t = Text(markup, 14, color, size_hint_y=None)
+        self.chat.add_widget(t)
+        Clock.schedule_once(lambda dt: setattr(self.chat_sv, "scroll_y", 0), 0.05)
+
+    def say_sys(self, msg):
+        self.add_line("[color=%s][b]System:[/b] %s[/color]" % (hexc(C.two), msg))
+
+    def send_text(self):
+        msg = self.inp.text.strip()
+        if not msg:
+            return
+        self.inp.text = ""
+        s = app().store
+        self.add_line("[b]%s:[/b] %s" % (name_markup(s["name"], s), msg))
+
+    def bot_tick(self, dt):
+        if random.random() < 0.5:
+            occupied = [x for x in self.seats if x.user and x is not self.my_seat]
+            if occupied:
+                st = random.choice(occupied)
+                st.show_emoji(random.choice(EMOJIS))
+
+    # ----- seats -----
+    def seat_tapped(self, seat):
+        s = app().store
+        if seat.user is None:
+            if self.my_seat:
+                self.my_seat.set_user(None)
+            seat.set_user(s["name"], s.svip(), me=True)
+            self.my_seat = seat
+            s.task("mic")
+            self.say_sys("%s seat %d par aa gaye (mic)" % (s["name"], seat.n))
+        elif seat is self.my_seat:
+            seat.set_user(None)
+            self.my_seat = None
+            self.say_sys("%s mic se utar gaye" % s["name"])
+        else:
+            self.open_gifts(seat)
+
+    # ----- emojis -----
+    def open_emojis(self):
+        if not self.my_seat:
+            toast("Pehle kisi seat (mic) par baithein")
+            return
+        mv, box = sheet("Mic emoji", 0.42)
+        g = GridLayout(cols=5, spacing=dp(8))
+        for e in EMOJIS:
+            im = Tile(A + "emo_%s.png" % e, "", img=dp(46), color=C.soft, padding=dp(4))
+            im.label.height = 0
+            im.bind(on_release=lambda *a, e=e: (self.my_seat.show_emoji(e),
+                                                 app().store.task("emoji"), mv.dismiss()))
+            g.add_widget(im)
+        box.add_widget(g)
+        mv.open()
+
+    # ----- gifts -----
+    def open_gifts(self, target=None):
+        s = app().store
+        people = [x for x in self.seats if x.user]
+        if not people:
+            toast("Room mein koi seat par nahi hai")
+            return
+        if target is None or target.user is None:
+            target = next((x for x in people if x is not self.my_seat), people[0])
+        state = {"to": target, "count": 1, "lucky": False}
+        mv, box = sheet("Gifts", 0.66)
+
+        to_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
+        to_row.add_widget(Text("Kisko:", 13, C.sub, size_hint_x=None, width=dp(48)))
+        chips = []
+        for p in people[:6]:
+            c = Btn(p.user[:7], C.soft, C.text, 12, size_hint=(None, None), width=dp(70),
+                    height=dp(34))
+            chips.append((c, p))
+            to_row.add_widget(c)
+        box.add_widget(to_row)
+
+        def pick(p):
+            state["to"] = p
+            for c, pp in chips:
+                c.set_color(C.main if pp is p else C.soft)
+                c.color = rgba(C.white if pp is p else C.text)
+        for c, p in chips:
+            c.bind(on_release=lambda *a, p=p: pick(p))
+        pick(state["to"] if state["to"] in [p for _, p in chips] else chips[0][1])
+
+        tabs = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
+        t1 = Btn("Gifts", C.main, size=14, height=dp(38))
+        t2 = Btn("Lucky", C.soft, C.text, 14, height=dp(38))
+        tabs.add_widget(t1)
+        tabs.add_widget(t2)
+        box.add_widget(tabs)
+        grid = GridLayout(cols=4, spacing=dp(8))
+        box.add_widget(scroll(grid))
+
+        def fill(lucky):
+            state["lucky"] = lucky
+            t1.set_color(C.soft if lucky else C.main)
+            t1.color = rgba(C.text if lucky else C.white)
+            t2.set_color(C.main if lucky else C.soft)
+            t2.color = rgba(C.white if lucky else C.text)
+            grid.clear_widgets()
+            for gid, gname, price, pic in (LUCKY_GIFTS if lucky else GIFTS):
+                tl = Tile(A + pic + ".png", gname, fmt(price) + " coins", img=dp(52),
+                          size=12, size_hint_y=None, height=dp(112), color=C.bg)
+                tl.bind(on_release=lambda *a, g=(gid, gname, price, pic): send(g))
+                grid.add_widget(tl)
+        t1.bind(on_release=lambda *a: fill(False))
+        t2.bind(on_release=lambda *a: fill(True))
+
+        foot = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+        self.coin_lbl = Text("Coins: [b]%s[/b]" % fmt(s["coins"]), 14)
+        foot.add_widget(Image(source=A + "coin.png", size_hint=(None, 1), width=dp(28)))
+        foot.add_widget(self.coin_lbl)
+        cnt_btns = []
+        for n in (1, 10, 99):
+            cb = Btn("x%d" % n, C.soft, C.text, 13, size_hint=(None, None), width=dp(52),
+                     height=dp(38))
+            cnt_btns.append((cb, n))
+            foot.add_widget(cb)
+
+        def set_count(n):
+            state["count"] = n
+            for cb, m in cnt_btns:
+                cb.set_color(C.two if m == n else C.soft)
+                cb.color = rgba(C.white if m == n else C.text)
+        for cb, n in cnt_btns:
+            cb.bind(on_release=lambda *a, n=n: set_count(n))
+        set_count(1)
+        box.add_widget(foot)
+
+        def send(g):
+            gid, gname, price, pic = g
+            n = state["count"]
+            total = price * n
+            if not s.spend(total):
+                toast("Coins kam hain - Wallet se lein", C.red)
+                return
+            to = state["to"]
+            to.add_hearts(total)
+            s["sent"] = s["sent"] + total
+            if s["family"]:
+                s["family_exp"] = s["family_exp"] + total
+            s.task("gift")
+            line = "[b]%s[/b] ne [b]%s[/b] ko %s x%d bheja" % (
+                name_markup(s["name"], s), to.user, gname, n)
+            self.add_line(line, C.text)
+            won = 0
+            if state["lucky"]:
+                best = 0
+                for _ in range(n):
+                    w, m = s.lucky_return(price)
+                    won += w
+                    best = max(best, m)
+                if won:
+                    s.add(won)
+                    self.say_sys("LUCKY! %s ne %s coins jeete (x%d)" % (s["name"], fmt(won), best))
+            self.coin_lbl.text = "Coins: [b]%s[/b]" % fmt(s["coins"])
+            app().refresh()
+            mv.dismiss()
+            self.play_gift(pic, n, price, won)
+
+        fill(False)
+        mv.open()
+
+    def play_gift(self, pic, n, price, won):
+        """Gift effect: pops out with a bounce, turns a little, sparkles, floats away."""
+        W, H = Window.size
+        big = price >= 999
+        sz = dp(260) if big else dp(170)
+        glow = Dot((C.gold[0], C.gold[1], C.gold[2], 0.35), size_hint=(None, None), size=(1, 1))
+        glow.center = (W / 2, H * 0.55)
+        shadow_dot = Dot((0.3, 0.2, 0.4, 0.18), size_hint=(None, None), size=(sz * 0.6, dp(18)))
+        shadow_dot.center = (W / 2, H * 0.55 - sz * 0.55)
+        shadow_dot.opacity = 0
+        img = SpinImage(source=A + pic + ".png", size_hint=(None, None), size=(sz, sz),
+                        fit_mode="contain")
+        img.center = (W / 2, H * 0.55)
+        img.zoom, img.angle = 0.05, -25
+        for w in (glow, shadow_dot, img):
+            self.fx.add_widget(w)
+
+        ga = Animation(size=(sz * 1.5, sz * 1.5), d=0.5, t="out_quad")
+        ga.bind(on_progress=lambda *a: setattr(glow, "center", (W / 2, H * 0.55)))
+        ga.start(glow)
+        Animation(opacity=1, d=0.4).start(shadow_dot)
+        pop = (Animation(zoom=1.15, angle=8, d=0.45, t="out_back") +
+               Animation(zoom=1.0, angle=0, d=0.25, t="in_out_sine") +
+               Animation(zoom=1.06, d=0.35, t="in_out_sine") +
+               Animation(zoom=1.0, d=0.35, t="in_out_sine"))
+        if big:
+            pop += Animation(angle=360, d=0.8, t="in_out_cubic")
+        pop += Animation(d=0.4) + Animation(y=H, zoom=0.4, opacity=0, d=0.7, t="in_quad")
+        pop.start(img)
+
+        cols = [C.main, C.two, C.gold, C.mint, (1, 1, 1)]
+        for i in range(26 if big else 14):
+            d = Dot(random.choice(cols), size_hint=(None, None), size=(dp(9), dp(9)))
+            d.center = (W / 2, H * 0.55)
+            self.fx.add_widget(d)
+            ang = random.uniform(0, 6.283)
+            dist = random.uniform(sz * 0.6, sz * 1.3)
+            import math
+            tx, ty = W / 2 + math.cos(ang) * dist, H * 0.55 + math.sin(ang) * dist
+            a = Animation(center_x=tx, center_y=ty, d=0.9, t="out_quad") & \
+                Animation(opacity=0, d=1.1, t="in_quad")
+            a.bind(on_complete=lambda an, w: self.fx.remove_widget(w))
+            Clock.schedule_once(lambda dt, a=a, d=d: a.start(d), 0.25 + random.random() * 0.2)
+
+        label = "x%d" % n if n > 1 else ""
+        if won:
+            label = "+%s coins!" % fmt(won)
+        if label:
+            t = Text("[b]%s[/b]" % label, 30, C.gold if won else C.main, halign="center",
+                     wrap=False, size_hint=(None, None), size=(W, dp(50)), outline_width=2,
+                     outline_color=(1, 1, 1, 1))
+            t.pos = (0, H * 0.55 - sz * 0.8)
+            self.fx.add_widget(t)
+            (Animation(d=1.6) + Animation(opacity=0, d=0.4)).start(t)
+            Clock.schedule_once(lambda dt: self.fx.remove_widget(t), 2.2)
+
+        def clean(dt):
+            for w in (glow, shadow_dot, img):
+                if w.parent:
+                    self.fx.remove_widget(w)
+        Clock.schedule_once(lambda dt: Animation(opacity=0, d=0.4).start(glow), 1.6)
+        Clock.schedule_once(lambda dt: Animation(opacity=0, d=0.4).start(shadow_dot), 1.6)
+        Clock.schedule_once(clean, 4.2)
+
+
+# =====================================================================
+#  HOME TABS
+# =====================================================================
+class RoomsTab(BoxLayout):
+    def __init__(self, **kw):
+        super().__init__(orientation="vertical", **kw)
+        s = app().store
+        col = vbox(spacing=dp(12))
+        hello = Card(color=C.main, size_hint_y=None, height=dp(110), orientation="horizontal")
+        t = BoxLayout(orientation="vertical")
+        t.add_widget(Text("[b]Salaam, %s![/b]" % s["name"], 20, C.white))
+        t.add_widget(Text("Apna room kholein ya kisi room mein jayen", 13, C.white))
+        hello.add_widget(t)
+        hello.add_widget(Image(source=A + "mic.png", size_hint_x=None, width=dp(80)))
+        col.add_widget(hello)
+        mine = Btn("Mera room kholo", C.two, height=dp(50))
+        mine.bind(on_release=lambda *a: app().enter_room(s["room_name"], s["uid"], s["seats"]))
+        col.add_widget(mine)
+        col.add_widget(Text("[b]Popular rooms[/b]", 17, size_hint_y=None, height=dp(28)))
+        rooms = [("Chill Vibes", "Gup shup aur music", 15),
+                 ("Shayari Night", "Apni shayari sunayen", 20),
+                 ("Music Lounge", "Gaane aur karaoke", 15),
+                 ("Dosti Corner", "Naye dost banayen", 20),
+                 ("Cricket Talk", "Match ki baatein", 15)]
+        for i, (nm, sub, n) in enumerate(rooms):
+            card = Card(orientation="horizontal", size_hint_y=None, height=dp(78))
+            card.add_widget(Image(source=A + ["gift_heart", "gift_star", "mic", "gift_rose",
+                                                "gift_crown"][i] + ".png",
+                                  size_hint_x=None, width=dp(54)))
+            info = BoxLayout(orientation="vertical")
+            info.add_widget(Text("[b]%s[/b]" % nm, 16))
+            info.add_widget(Text("%s  |  %d online" % (sub, random.randint(5, 60)), 12, C.sub))
+            card.add_widget(info)
+            go = Btn("Join", C.main, size=13, size_hint=(None, None), width=dp(70), height=dp(40))
+            go.bind(on_release=lambda *a, nm=nm, n=n, i=i: app().enter_room(nm, str(880100 + i), n))
+            card.add_widget(go)
+            col.add_widget(card)
+        self.add_widget(scroll(col))
+
+
+class GamesTab(BoxLayout):
+    def __init__(self, **kw):
+        super().__init__(orientation="vertical", **kw)
+        col = vbox(spacing=dp(12))
+        col.add_widget(Text("[b]Games[/b]", 22, size_hint_y=None, height=dp(34)))
+        col.add_widget(Text("Coins lagayen aur jeetein. Har game ka result yahin dikhega.", 13,
+                            C.sub, size_hint_y=None))
+        g = GridLayout(cols=2, spacing=dp(12), size_hint_y=None)
+        g.bind(minimum_height=g.setter("height"))
+        for pic, nm, sub, fn in (("game_wheel", "Lucky Wheel", "x1.5 - x5", wheel_game),
+                                 ("game_football", "Penalty Kick", "Goal = x2", football_game),
+                                 ("game_race", "Speed Race", "Jeet = x3", race_game),
+                                 ("game_fruit", "Fruit Pick", "Sahi = x2.5", fruit_game)):
+            tl = Tile(A + pic + ".png", nm, sub, img=dp(96), size=15, size_hint_y=None,
+                      height=dp(170))
+            tl.bind(on_release=lambda *a, f=fn: f())
+            g.add_widget(tl)
+        col.add_widget(g)
+        self.add_widget(scroll(col))
+
+
+class FamilyTab(BoxLayout):
+    def __init__(self, **kw):
+        super().__init__(orientation="vertical", **kw)
+        s = app().store
+        col = vbox(spacing=dp(12))
+        if not s["family"]:
+            c = Card(orientation="vertical", size_hint_y=None, height=dp(330))
+            c.add_widget(Image(source=A + "family.png", size_hint_y=None, height=dp(110)))
+            c.add_widget(Text("[b]Apni Family banayen[/b]", 19, halign="center",
+                              size_hint_y=None, height=dp(30)))
+            c.add_widget(Text("Family mein gifts bhejne se family ka level barhta hai aur "
+                              "sab ko rewards milte hain.", 13, C.sub, halign="center",
+                              size_hint_y=None))
+            self.fam_in = TextInput(hint_text="Family ka naam", multiline=False,
+                                    size_hint_y=None, height=dp(46), font_size=dp(15),
+                                    padding=(dp(12), dp(12)))
+            c.add_widget(self.fam_in)
+            mk = Btn("Family banao", C.main)
+            mk.bind(on_release=lambda *a: self.create())
+            c.add_widget(mk)
+            col.add_widget(c)
+        else:
+            lv = s.fam_level()
+            prog, nxt = s.fam_progress()
+            top = Card(color=C.soft, orientation="horizontal", size_hint_y=None, height=dp(150))
+            top.add_widget(Image(source=A + "family.png", size_hint_x=None, width=dp(110)))
+            info = BoxLayout(orientation="vertical", spacing=dp(4))
+            info.add_widget(Text("[b]%s[/b]" % s["family"], 20))
+            info.add_widget(Text("Family Lv.%d" % lv, 15, C.main, bold=True))
+            info.add_widget(Bar(fill=C.main, back=C.white, value=prog))
+            info.add_widget(Text("%s / %s EXP" % (fmt(s["family_exp"]), fmt(nxt)), 12, C.sub))
+            top.add_widget(info)
+            col.add_widget(top)
+
+            ck = Card(orientation="horizontal", size_hint_y=None, height=dp(70))
+            ck.add_widget(Text("[b]Roz ka check-in[/b]\n500 coins + 100 EXP", 14))
+            import time
+            today = time.strftime("%Y-%m-%d")
+            done = s["checkin"] == today
+            cb = Btn("Ho gaya" if done else "Lo", C.soft if done else C.mint,
+                     C.sub if done else C.white, 14, size_hint=(None, None), width=dp(90),
+                     height=dp(42))
+            if not done:
+                cb.bind(on_release=lambda *a: self.checkin(today))
+            ck.add_widget(cb)
+            col.add_widget(ck)
+
+            col.add_widget(Text("[b]Level rewards[/b]", 17, size_hint_y=None, height=dp(28)))
+            for need, coins in FAMILY_REWARDS:
+                r = Card(orientation="horizontal", size_hint_y=None, height=dp(62))
+                r.add_widget(Image(source=A + "coin.png", size_hint_x=None, width=dp(34)))
+                r.add_widget(Text("Lv.%d par [b]%s coins[/b]" % (need, fmt(coins)), 14))
+                key = str(need)
+                if key in s["family_claimed"]:
+                    b = Btn("Mil gaya", C.soft, C.sub, 13, size_hint=(None, None),
+                            width=dp(92), height=dp(40))
+                elif lv >= need:
+                    b = Btn("Claim", C.main, size=13, size_hint=(None, None), width=dp(92),
+                            height=dp(40))
+                    b.bind(on_release=lambda *a, k=key, c=coins: self.claim(k, c))
+                else:
+                    b = Btn("Lv.%d" % need, C.soft, C.sub, 13, size_hint=(None, None),
+                            width=dp(92), height=dp(40))
+                r.add_widget(b)
+                col.add_widget(r)
+
+            col.add_widget(Text("[b]Family stars[/b]", 17, size_hint_y=None, height=dp(28)))
+            stars = [(s["name"] + " (aap)", s["sent"])] + [
+                (nm, random.randint(1000, 90000)) for nm, _ in BOTS]
+            stars.sort(key=lambda x: -x[1])
+            for i, (nm, sent) in enumerate(stars):
+                r = Card(orientation="horizontal", size_hint_y=None, height=dp(56))
+                r.add_widget(Text("[b]%d[/b]" % (i + 1), 16, C.main, size_hint_x=None,
+                                  width=dp(30)))
+                r.add_widget(Image(source=A + "avatar.png", size_hint_x=None, width=dp(40)))
+                r.add_widget(Text(nm, 14))
+                r.add_widget(Text("%s sent" % fmt(sent), 12, C.sub, halign="right"))
+                col.add_widget(r)
+        self.add_widget(scroll(col))
+
+    def create(self):
+        nm = self.fam_in.text.strip()
+        if len(nm) < 2:
+            toast("Family ka naam likhein")
+            return
+        app().store["family"] = nm[:20]
+        toast("Family ban gayi!", C.mint)
+        app().refresh()
+
+    def checkin(self, today):
+        s = app().store
+        s["checkin"] = today
+        s.add(500)
+        s["family_exp"] = s["family_exp"] + 100
+        toast("+500 coins, +100 EXP", C.mint)
+        app().refresh()
+
+    def claim(self, key, coins):
+        s = app().store
+        s["family_claimed"] = s["family_claimed"] + [key]
+        s.add(coins)
+        toast("+%s coins mile!" % fmt(coins), C.mint)
+        app().refresh()
+
+
+class MeTab(BoxLayout):
+    def __init__(self, **kw):
+        super().__init__(orientation="vertical", **kw)
+        s = app().store
+        lv = s.svip()
+        col = vbox(spacing=dp(12))
+        top = Card(orientation="horizontal", size_hint_y=None, height=dp(120))
+        av = FloatLayout(size_hint_x=None, width=dp(96))
+        ring = Dot(C.gold if s.has("Avatar frame") else C.soft, size_hint=(None, None),
+                   size=(dp(88), dp(88)))
+        pic = Image(source=A + "avatar.png", size_hint=(None, None), size=(dp(76), dp(76)))
+        av.add_widget(ring)
+        av.add_widget(pic)
+
+        def place(*a):
+            ring.center = av.center
+            pic.center = av.center
+        av.bind(pos=place, size=place)
+        top.add_widget(av)
+        info = BoxLayout(orientation="vertical")
+        info.add_widget(Text("[b]%s[/b]" % name_markup(s["name"], s), 20))
+        idt = "ID: %s" % s["uid"]
+        if s.has("Colored ID"):
+            idt = "[color=%s][b]%s[/b][/color]" % (hexc(C.two), idt)
+        info.add_widget(Text(idt, 13, C.sub))
+        info.add_widget(Text("Family: %s" % (s["family"] or "-"), 13, C.sub))
+        top.add_widget(info)
+        if lv:
+            top.add_widget(Image(source=A + "svip%d.png" % lv, size_hint_x=None, width=dp(64)))
+        col.add_widget(top)
+
+        vip = Card(color=C.two, orientation="horizontal", size_hint_y=None, height=dp(96))
+        t = BoxLayout(orientation="vertical")
+        t.add_widget(Text("[b]%s[/b]" % ("SVIP%d" % lv if lv else "SVIP"), 24, C.white))
+        t.add_widget(Text("Apne SVIP fayde dekhein", 13, C.white))
+        vip.add_widget(t)
+        go = Btn("Enter", C.white, C.two, 14, size_hint=(None, None), width=dp(84),
+                 height=dp(42))
+        go.bind(on_release=lambda *a: app().go("svip"))
+        vip.add_widget(go)
+        col.add_widget(vip)
+
+        g = GridLayout(cols=4, spacing=dp(8), size_hint_y=None, height=dp(104))
+        for pic_, nm, scr in (("coin", "Wallet", "wallet"), ("svip1", "SVIP", "svip"),
+                              ("family", "Family", "family"), ("gift_star", "Tasks", "tasks")):
+            tl = Tile(A + pic_ + ".png", nm, img=dp(46), size=12)
+            tl.bind(on_release=lambda *a, scr=scr: app().open_named(scr))
+            g.add_widget(tl)
+        col.add_widget(g)
+
+        stats = Card(orientation="horizontal", size_hint_y=None, height=dp(80))
+        for v, k in ((s["coins"], "Coins"), (s["sent"], "Bheje"), (s["recharged"], "Recharge")):
+            b = BoxLayout(orientation="vertical")
+            b.add_widget(Text("[b]%s[/b]" % fmt(v), 18, C.main, halign="center"))
+            b.add_widget(Text(k, 12, C.sub, halign="center"))
+            stats.add_widget(b)
+        col.add_widget(stats)
+
+        col.add_widget(Text("[b]Settings[/b]", 17, size_hint_y=None, height=dp(28)))
+        nm_row = Card(orientation="horizontal", size_hint_y=None, height=dp(66))
+        self.name_in = TextInput(text=s["name"], multiline=False, font_size=dp(15),
+                                 padding=(dp(10), dp(12)))
+        nm_row.add_widget(self.name_in)
+        sv = Btn("Naam save", C.main, size=13, size_hint=(None, None), width=dp(100),
+                 height=dp(42))
+        sv.bind(on_release=lambda *a: self.save_name())
+        nm_row.add_widget(sv)
+        col.add_widget(nm_row)
+        col.add_widget(Text("Theme chunein", 14, C.sub, size_hint_y=None, height=dp(22)))
+        th = GridLayout(cols=5, spacing=dp(8), size_hint_y=None, height=dp(48))
+        for nm, t in THEMES.items():
+            b = Btn(nm, t["main"], size=11, height=dp(44))
+            b.bind(on_release=lambda *a, nm=nm: app().set_theme(nm))
+            th.add_widget(b)
+        col.add_widget(th)
+        col.add_widget(Text("Version 1 - design aur features. Asli awaaz (voice) aglay "
+                            "version mein voice service judne ke baad.", 12, C.sub,
+                            size_hint_y=None))
+        self.add_widget(scroll(col))
+
+    def save_name(self):
+        nm = self.name_in.text.strip()[:16]
+        if nm:
+            app().store["name"] = nm
+            toast("Naam save ho gaya", C.mint)
+            app().refresh()
+
+
+# =====================================================================
+#  OTHER SCREENS (SVIP, Wallet, Tasks)
+# =====================================================================
+def page(title, build):
+    sc = Screen()
+    body = vbox(spacing=dp(10))
+    head = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+    back = Btn("<", C.soft, C.text, 18, size_hint=(None, None), width=dp(44), height=dp(44))
+    back.bind(on_release=lambda *a: app().go("home", "right"))
+    head.add_widget(back)
+    head.add_widget(Text("[b]%s[/b]" % title, 20))
+    body.add_widget(head)
+    inner = vbox(spacing=dp(12), padding=(0, dp(4)))
+    build(inner)
+    body.add_widget(scroll(inner))
+    sc.add_widget(body)
+    return sc
+
+
+def build_svip(col):
+    s = app().store
+    lv = s.svip()
+    card = Card(color=C.two, orientation="horizontal", size_hint_y=None, height=dp(160))
+    left = BoxLayout(orientation="vertical", spacing=dp(4))
+    left.add_widget(Text("[b]%s[/b]" % ("SVIP%d" % lv if lv else "Abhi SVIP nahi"), 28, C.white))
+    nxt = SVIP_NEED[lv] if lv < 7 else SVIP_NEED[-1]
+    left.add_widget(Text("Recharge: %s / %s" % (fmt(s["recharged"]), fmt(nxt)), 13, C.white))
+    left.add_widget(Bar(fill=C.gold, back=(1, 1, 1, 0.35), value=s["recharged"] / float(nxt)))
+    left.add_widget(Text("Har level par naye fayde khulte hain", 12, C.white))
+    card.add_widget(left)
+    card.add_widget(Image(source=A + "svip%d.png" % max(1, lv), size_hint_x=None, width=dp(110)))
+    col.add_widget(card)
+
+    row = GridLayout(cols=7, spacing=dp(4), size_hint_y=None, height=dp(78))
+    for i in range(7):
+        b = BoxLayout(orientation="vertical")
+        im = Image(source=A + "svip%d.png" % (i + 1), opacity=1 if lv >= i + 1 else 0.35)
+        b.add_widget(im)
+        b.add_widget(Text("SVIP%d\n%s" % (i + 1, fmt(SVIP_NEED[i])), 9, C.sub,
+                          halign="center", size_hint_y=None, height=dp(26)))
+        row.add_widget(b)
+    col.add_widget(row)
+    col.add_widget(Text("[b]SVIP fayde (%d/%d)[/b]" % (sum(1 for l, _ in SVIP_PERKS if l <= lv),
+                                                      len(SVIP_PERKS)), 17,
+                        size_hint_y=None, height=dp(28)))
+    g = GridLayout(cols=3, spacing=dp(8), size_hint_y=None)
+    g.bind(minimum_height=g.setter("height"))
+    for l, perk in SVIP_PERKS:
+        on = lv >= l
+        c = Card(color=C.white if on else C.soft, shadow=on, orientation="vertical",
+                 size_hint_y=None, height=dp(96), padding=dp(6), spacing=dp(2))
+        c.add_widget(Image(source=A + "svip%d.png" % l, opacity=1 if on else 0.4))
+        c.add_widget(Text(perk, 11, C.text if on else C.sub, halign="center",
+                          size_hint_y=None, height=dp(28)))
+        c.add_widget(Text("Khula" if on else "SVIP%d" % l, 10, C.mint if on else C.sub,
+                          halign="center", size_hint_y=None, height=dp(14)))
+        g.add_widget(c)
+    col.add_widget(g)
+
+
+def build_wallet(col):
+    s = app().store
+    top = Card(color=C.main, orientation="horizontal", size_hint_y=None, height=dp(110))
+    top.add_widget(Image(source=A + "coin.png", size_hint_x=None, width=dp(70)))
+    t = BoxLayout(orientation="vertical")
+    t.add_widget(Text("Mere coins", 14, C.white))
+    t.add_widget(Text("[b]%s[/b]" % "{:,}".format(s["coins"]), 28, C.white))
+    top.add_widget(t)
+    col.add_widget(top)
+    col.add_widget(Text("[b]Coins lein[/b]", 17, size_hint_y=None, height=dp(28)))
+    col.add_widget(Text("Abhi DEMO hai: dabane se coins mil jate hain. Asli payment "
+                        "(JazzCash / Easypaisa / Google Play) baad mein judegi.", 12, C.red,
+                        size_hint_y=None))
+    g = GridLayout(cols=2, spacing=dp(10), size_hint_y=None)
+    g.bind(minimum_height=g.setter("height"))
+    for rs, coins in PACKS:
+        tl = Tile(A + "coin.png", "%s coins" % "{:,}".format(coins), "Rs %s" % "{:,}".format(rs),
+                  img=dp(44), size=14, size_hint_y=None, height=dp(116))
+        tl.bind(on_release=lambda *a, c=coins: buy(c))
+        g.add_widget(tl)
+    col.add_widget(g)
+
+
+def buy(coins):
+    s = app().store
+    before = s.svip()
+    s.add(coins)
+    s["recharged"] = s["recharged"] + coins
+    after = s.svip()
+    if after > before:
+        toast("Mubarak ho! Aap SVIP%d ban gaye" % after, C.two)
+    else:
+        toast("+%s coins" % fmt(coins), C.mint)
+    app().open_named("wallet")
+
+
+def build_tasks(col):
+    s = app().store
+    s._new_day()
+    col.add_widget(Text("Roz ke kaam karein aur coins payen", 14, C.sub, size_hint_y=None))
+    for key, nm, coins in TASKS:
+        r = Card(orientation="horizontal", size_hint_y=None, height=dp(68))
+        r.add_widget(Image(source=A + "gift_star.png", size_hint_x=None, width=dp(36)))
+        r.add_widget(Text("[b]%s[/b]\n+%s coins" % (nm, fmt(coins)), 14))
+        if key in s["tasks_claimed"]:
+            b = Btn("Mil gaya", C.soft, C.sub, 13, size_hint=(None, None), width=dp(92),
+                    height=dp(40))
+        elif key in s["tasks_done"]:
+            b = Btn("Claim", C.mint, size=13, size_hint=(None, None), width=dp(92), height=dp(40))
+
+            def claim(*a, k=key, c=coins):
+                s["tasks_claimed"] = s["tasks_claimed"] + [k]
+                s.add(c)
+                toast("+%s coins" % fmt(c), C.mint)
+                app().open_named("tasks")
+            b.bind(on_release=claim)
+        else:
+            b = Btn("Baaki", C.soft, C.sub, 13, size_hint=(None, None), width=dp(92),
+                    height=dp(40))
+        r.add_widget(b)
+        col.add_widget(r)
+
+
+# =====================================================================
+#  GAMES  (winning chance is set by the owner: admin "win_rate")
+# =====================================================================
+def bet_row(box, state):
+    row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+    row.add_widget(Text("Bet:", 14, size_hint_x=None, width=dp(40)))
+    btns = []
+    for n in (100, 500, 1000, 5000):
+        b = Btn(fmt(n), C.soft, C.text, 13, height=dp(40))
+        btns.append((b, n))
+        row.add_widget(b)
+
+    def pick(n):
+        state["bet"] = n
+        for b, m in btns:
+            b.set_color(C.two if m == n else C.soft)
+            b.color = rgba(C.white if m == n else C.text)
+    for b, n in btns:
+        b.bind(on_release=lambda *a, n=n: pick(n))
+    pick(100)
+    box.add_widget(row)
+    coins = Text("Coins: [b]%s[/b]" % fmt(app().store["coins"]), 14, size_hint_y=None,
+                 height=dp(24))
+    box.add_widget(coins)
+    state["coins_lbl"] = coins
+
+
+def pay(state, mult):
+    s = app().store
+    s.task("game")
+    if mult > 0:
+        s.add(state["bet"] * mult)
+    state["coins_lbl"].text = "Coins: [b]%s[/b]" % fmt(s["coins"])
+    app().refresh()
+
+
+def wheel_game():
+    mv, box = sheet("Lucky Wheel", 0.8)
+    st = {"bet": 100, "busy": False}
+    segs = [0, 2, 0, 1.5, 0, 3, 0, 5]          # 8 slices
+    holder = FloatLayout()
+    wheel = SpinImage(source=A + "wheel.png", size_hint=(None, None), size=(dp(250), dp(250)))
+    pointer = Image(source=A + "gift_heart.png", size_hint=(None, None), size=(dp(36), dp(36)))
+    holder.add_widget(wheel)
+    holder.add_widget(pointer)
+
+    def place(*a):
+        wheel.center = holder.center
+        pointer.center = (holder.center_x, holder.center[1] + dp(135))
+    holder.bind(pos=place, size=place)
+    box.add_widget(holder)
+    labels = GridLayout(cols=4, size_hint_y=None, height=dp(48))
+    for m in ("x5", "x3", "x2", "x1.5"):
+        labels.add_widget(Text("[b]%s[/b]" % m, 15, C.main, halign="center"))
+    box.add_widget(labels)
+    res = Text("", 16, C.text, halign="center", size_hint_y=None, height=dp(28))
+    box.add_widget(res)
+    bet_row(box, st)
+    go = Btn("Ghumao!", C.main, height=dp(50))
+    box.add_widget(go)
+
+    def spin(*a):
+        if st["busy"]:
+            return
+        if not app().store.spend(st["bet"]):
+            toast("Coins kam hain", C.red)
+            return
+        st["busy"] = True
+        s = app().store
+        if s.win():
+            weights = [5, 3, 2, 1]               # x1.5 most often, x5 rarely
+            order = [3, 1, 5, 7]
+            i = random.choices(order, weights=weights)[0]
+        else:
+            i = random.choice([i for i, m in enumerate(segs) if not m])
+        # slice i (counted clockwise from the top) must stop under the pointer
+        target = wheel.angle - (wheel.angle % 360) + 360 * 5 + (i * 45 + 22.5 + 90)
+        a = Animation(angle=target, d=3.2, t="out_cubic")
+
+        def done(*x):
+            m = segs[i]
+            pay(st, m)
+            res.text = ("[b]Jeet gaye! x%s = +%s[/b]" % (m, fmt(st["bet"] * m))) if m else \
+                "Is baar nahi... phir koshish karein"
+            st["busy"] = False
+        a.bind(on_complete=done)
+        a.start(wheel)
+        res.text = "..."
+    go.bind(on_release=spin)
+    mv.open()
+
+
+def football_game():
+    mv, box = sheet("Penalty Kick", 0.8)
+    st = {"bet": 100, "busy": False}
+    field = FloatLayout()
+    round_bg(field, (0.80, 0.94, 0.85), dp(20))
+    goal = Widget(size_hint=(None, None))
+    round_bg(goal, (1, 1, 1), dp(8), line=C.sub)
+    keeper = Dot(C.two, size_hint=(None, None), size=(dp(54), dp(54)))
+    ball = Image(source=A + "game_football.png", size_hint=(None, None), size=(dp(56), dp(56)))
+    for w in (goal, keeper, ball):
+        field.add_widget(w)
+
+    def place(*a):
+        goal.size = (field.width * 0.8, dp(120))
+        goal.center = (field.center_x, field.top - dp(80))
+        keeper.center = (field.center_x, field.top - dp(90))
+        ball.center = (field.center_x, field.y + dp(60))
+    field.bind(pos=place, size=place)
+    box.add_widget(field)
+    res = Text("Kis taraf maarna hai?", 16, halign="center", size_hint_y=None, height=dp(28))
+    box.add_widget(res)
+    bet_row(box, st)
+    row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
+    box.add_widget(row)
+
+    def shoot(side):
+        if st["busy"]:
+            return
+        if not app().store.spend(st["bet"]):
+            toast("Coins kam hain", C.red)
+            return
+        st["busy"] = True
+        place()
+        goal_in = app().store.win()
+        sides = {"Left": -1, "Center": 0, "Right": 1}
+        k = side if not goal_in else random.choice([x for x in sides if x != side])
+        gx = field.center_x + sides[side] * field.width * 0.28
+        kx = field.center_x + sides[k] * field.width * 0.28
+        Animation(center_x=kx, d=0.45, t="out_quad").start(keeper)
+        a = Animation(center_x=gx, center_y=field.top - dp(90), d=0.5, t="out_quad")
+
+        def done(*x):
+            pay(st, 2 if goal_in else 0)
+            res.text = "[b]GOAL! +%s[/b]" % fmt(st["bet"] * 2) if goal_in else "Keeper ne rok liya!"
+            Clock.schedule_once(lambda dt: (place(), st.update(busy=False)), 1.2)
+        a.bind(on_complete=done)
+        a.start(ball)
+    for sd in ("Left", "Center", "Right"):
+        b = Btn(sd, C.main, height=dp(48))
+        b.bind(on_release=lambda *a, sd=sd: shoot(sd))
+        row.add_widget(b)
+    mv.open()
+
+
+def race_game():
+    mv, box = sheet("Speed Race", 0.82)
+    st = {"bet": 100, "busy": False, "pick": 0}
+    track = BoxLayout(orientation="vertical", spacing=dp(6))
+    round_bg(track, (0.93, 0.92, 0.98), dp(18))
+    cars, lanes = [], []
+    cols = [C.main, C.two, C.mint, C.gold]
+    for i in range(4):
+        lane = FloatLayout()
+        car = Image(source=A + "gift_car.png", size_hint=(None, None), size=(dp(64), dp(44)),
+                    color=(1, 1, 1, 1))
+        tag = Dot(cols[i], size_hint=(None, None), size=(dp(14), dp(14)))
+        lane.add_widget(car)
+        lane.add_widget(tag)
+        cars.append((car, tag))
+        lanes.append(lane)
+        track.add_widget(lane)
+
+    def place(*a):
+        for (car, tag), lane in zip(cars, lanes):
+            car.pos = (lane.x + dp(6), lane.center_y - dp(22))
+            tag.center = (car.x + dp(8), car.top)
+    track.bind(pos=place, size=place)
+    box.add_widget(track)
+    res = Text("Apni gaari chunein", 16, halign="center", size_hint_y=None, height=dp(28))
+    box.add_widget(res)
+    bet_row(box, st)
+    row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
+    box.add_widget(row)
+
+    def race(pick):
+        if st["busy"]:
+            return
+        if not app().store.spend(st["bet"]):
+            toast("Coins kam hain", C.red)
+            return
+        st["busy"] = True
+        place()
+        winner = pick if app().store.win(0.66) else random.choice([i for i in range(4) if i != pick])
+        times = [random.uniform(2.4, 3.2) for _ in range(4)]
+        times[winner] = 2.0
+        end = track.right - dp(76)
+        for i, (car, tag) in enumerate(cars):
+            a = Animation(x=end, d=times[i], t="in_out_quad")
+            a.bind(on_progress=lambda *x, car=car, tag=tag: setattr(
+                tag, "center", (car.x + dp(8), car.top)))
+            a.start(car)
+
+        def done(dt):
+            pay(st, 3 if winner == pick else 0)
+            res.text = ("[b]Aap jeet gaye! +%s[/b]" % fmt(st["bet"] * 3)) if winner == pick \
+                else "Gaari %d jeet gayi" % (winner + 1)
+            Clock.schedule_once(lambda dt: (place(), st.update(busy=False)), 1.5)
+        Clock.schedule_once(done, 3.3)
+    for i in range(4):
+        b = Btn("Car %d" % (i + 1), cols[i], size=13, height=dp(48))
+        b.bind(on_release=lambda *a, i=i: race(i))
+        row.add_widget(b)
+    mv.open()
+
+
+def fruit_game():
+    mv, box = sheet("Fruit Pick", 0.7)
+    st = {"bet": 100, "busy": False}
+    res = Text("3 mein se ek chunein - jismein sitara ho wo jeet!", 15, halign="center",
+               size_hint_y=None, height=dp(44))
+    box.add_widget(res)
+    g = GridLayout(cols=3, spacing=dp(10))
+    tiles = []
+    for i in range(3):
+        t = Tile(A + "game_fruit.png", "?", img=dp(90), size=18)
+        tiles.append(t)
+        g.add_widget(t)
+    box.add_widget(g)
+    bet_row(box, st)
+
+    def reset(*a):
+        for t in tiles:
+            t.image.source = A + "game_fruit.png"
+            t.label.text = "?"
+        st["busy"] = False
+
+    def pick(i):
+        if st["busy"]:
+            return
+        if not app().store.spend(st["bet"]):
+            toast("Coins kam hain", C.red)
+            return
+        st["busy"] = True
+        star = i if app().store.win(0.75) else random.choice([j for j in range(3) if j != i])
+        for j, t in enumerate(tiles):
+            t.image.source = A + ("gift_star.png" if j == star else "emo_oops.png")
+            t.label.text = "Jeet" if j == star else ""
+        win = star == i
+        pay(st, 2.5 if win else 0)
+        res.text = "[b]Sitara mil gaya! +%s[/b]" % fmt(st["bet"] * 2.5) if win else \
+            "Sitara doosri jagah tha"
+        Clock.schedule_once(reset, 1.6)
+    for i, t in enumerate(tiles):
+        t.bind(on_release=lambda *a, i=i: pick(i))
+    mv.open()
+
+
+# =====================================================================
+#  APP
+# =====================================================================
+class Home(Screen):
+    TABS = [("Rooms", "mic"), ("Games", "game_wheel"), ("Family", "family"), ("Me", "avatar")]
+
+    def __init__(self, **kw):
+        super().__init__(name="home", **kw)
+        self.tab = "Rooms"
+        self.box = BoxLayout(orientation="vertical")
+        self.add_widget(self.box)
+        self.draw()
+
+    def draw(self):
+        self.box.clear_widgets()
+        top = BoxLayout(size_hint_y=None, height=dp(56), padding=(dp(16), dp(8)), spacing=dp(6))
+        top.add_widget(Text("[b]Voice Chat[/b]", 22, C.main))
+        coin = BoxLayout(size_hint_x=None, width=dp(120), spacing=dp(4), padding=(dp(8), dp(4)))
+        round_bg(coin, C.soft, dp(18))
+        coin.add_widget(Image(source=A + "coin.png", size_hint_x=None, width=dp(24)))
+        coin.add_widget(Text("[b]%s[/b]" % fmt(app().store["coins"]), 14, wrap=False))
+        top.add_widget(coin)
+        self.box.add_widget(top)
+        body = {"Rooms": RoomsTab, "Games": GamesTab, "Family": FamilyTab, "Me": MeTab}[self.tab]
+        self.box.add_widget(body())
+        nav = BoxLayout(size_hint_y=None, height=dp(70), padding=(dp(8), dp(6)), spacing=dp(4))
+        round_bg(nav, C.white, dp(24), shadow=True)
+        for nm, pic in self.TABS:
+            on = nm == self.tab
+            t = Tile(A + pic + ".png", nm, img=dp(28), size=11, padding=dp(2),
+                     color=C.soft if on else C.white)
+            t.label.color = rgba(C.main if on else C.sub)
+            t.bind(on_release=lambda *a, nm=nm: self.show(nm))
+            nav.add_widget(t)
+        self.box.add_widget(nav)
+
+    def show(self, nm):
+        self.tab = nm
+        self.draw()
+
+
+class VoiceChatApp(App):
+    title = "Voice Chat"
+
+    def build(self):
+        try:
+            return self._build()
+        except Exception:
+            return TextInput(text="App start error - screenshot bhejein:\n\n" +
+                             traceback.format_exc(), readonly=True, font_size=dp(13))
+
+    def _build(self):
+        self.store = Store(self.user_data_dir)
+        C.apply(self.store["theme"])
+        Window.clearcolor = rgba(C.bg)
+        self.root_box = FloatLayout()
+        self.make_ui()
+        return self.root_box
+
+    def make_ui(self):
+        self.root_box.clear_widgets()
+        self.sm = ScreenManager(transition=SlideTransition(duration=0.22))
+        self.home = Home()
+        self.room = RoomScreen()
+        self.sm.add_widget(self.home)
+        self.sm.add_widget(self.room)
+        self.root_box.add_widget(self.sm)
+
+    def go(self, name, direction="left"):
+        self.sm.transition.direction = direction
+        if name == "home":
+            self.home.draw()
+        self.sm.current = name
+
+    def open_named(self, which):
+        if which == "family":
+            self.home.show("Family")
+            self.go("home")
+            return
+        builders = {"svip": ("SVIP", build_svip), "wallet": ("Wallet", build_wallet),
+                    "tasks": ("Daily Tasks", build_tasks)}
+        title, fn = builders[which]
+        if self.sm.has_screen(which):
+            self.sm.remove_widget(self.sm.get_screen(which))
+        sc = page(title, fn)
+        sc.name = which
+        self.sm.add_widget(sc)
+        self.sm.transition.direction = "left"
+        if self.sm.current == which:
+            self.sm.transition = NoTransition()
+            self.sm.current = "home"
+            self.sm.current = which
+            self.sm.transition = SlideTransition(duration=0.22)
+        else:
+            self.sm.current = which
+
+    def go_svip(self):
+        self.open_named("svip")
+
+    def enter_room(self, title, rid, seats):
+        self.room.open_room(title, rid, seats)
+        self.go("room")
+
+    def refresh(self):
+        if self.sm.current == "home":
+            self.home.draw()
+
+    def set_theme(self, nm):
+        self.store["theme"] = nm
+        C.apply(nm)
+        Window.clearcolor = rgba(C.bg)
+        tab = self.home.tab
+        self.make_ui()
+        self.home.show(tab)
+        toast("Theme: " + nm)
+
+
+# "svip" in go() means the SVIP page
+_orig_go = VoiceChatApp.go
+
+
+def _go(self, name, direction="left"):
+    if name == "svip":
+        return self.open_named("svip")
+    return _orig_go(self, name, direction)
+
+
+VoiceChatApp.go = _go
+
+
+from kivy.base import ExceptionHandler, ExceptionManager
+
+
+class ShowErrors(ExceptionHandler):
+    def handle_exception(self, inst):
+        try:
+            toast("Error: " + " ".join(str(inst).split())[:60], C.red)
+        except Exception:
+            pass
+        return ExceptionManager.PASS
+
+
+ExceptionManager.add_handler(ShowErrors())
+
+if __name__ == "__main__":
+    try:
+        VoiceChatApp().run()
+    except Exception:
+        try:
+            import os
+            with open(os.path.join(App.get_running_app().user_data_dir, "crash.txt"), "w") as f:
+                f.write(traceback.format_exc())
+        except Exception:
+            pass
+        raise
