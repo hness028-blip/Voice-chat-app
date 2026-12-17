@@ -326,8 +326,8 @@ class RoomScreen(Screen):
         for pic, nm, fn in (("fruit_wheel", "Fruit Wheel", games3.fruit_wheel),
                             ("team_6", "Bounty Ball", games3.bounty_ball),
                             ("game_slot", "Lucky 777", games2.slot_game),
-                            ("game_greedy", "Greedy", games3.greedy),
-                            ("game_dragon", "Dragon Tiger", games2.dragon_game),
+                            ("game_greedy", "Greedy", games3.greedy2),
+                            ("game_dragon", "Dragon Tiger", games3.dragon_tiger),
                             ("game_wheel", "Lucky Wheel", wheel_game)):
             t = Tile(A + pic + ".png", nm, img=dp(54), size=12)
             t.bind(on_release=lambda *a, f=fn: (mv.dismiss(), f()))
@@ -780,8 +780,8 @@ class GamesTab(BoxLayout):
                                  ("game_fruit", "Fruit Pick", "Sahi = x2.5", fruit_game),
                                  ("game_slot", "Lucky 777", "Jackpot x20", games2.slot_game),
                                  ("game_dragon", "Dragon Tiger", "x2 / Tie x8",
-                                  games2.dragon_game),
-                                 ("game_greedy", "Greedy", "x5 - x45", games3.greedy),
+                                  games3.dragon_tiger),
+                                 ("game_greedy", "Greedy", "x3 - x50", games3.greedy2),
                                  ):
             tl = Tile(A + pic + ".png", nm, sub, img=dp(96), size=15, size_hint_y=None,
                       height=dp(170))

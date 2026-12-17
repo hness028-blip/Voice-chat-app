@@ -340,3 +340,246 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
     show_inv()
     mv.bind(on_dismiss=lambda *a: rnd.stop())
     mv.open()
+
+
+# =================================================================== Greedy (ring of baskets)
+GREEDY2 = [("food_meat", 50), ("food_chicken", 24), ("food_pizza", 14), ("food_skewer", 10),
+           ("food_tomato", 9), ("food_pepper", 7), ("food_lettuce", 5), ("food_onion", 3)]
+
+
+def greedy2():
+    s = M.app().store
+    mv, root = _panel("bg_jungle.jpg", 0.9)
+    refresh = _top_bar(root, "Greedy", mv)
+    st = {"chip": 500, "bets": [0] * 8}
+    ring = FloatLayout(size_hint=(1, 0.6), pos_hint={"x": 0, "top": 0.92})
+    root.add_widget(ring)
+    with ring.canvas.before:
+        Color(0.55, 0.12, 0.10, 0.9)
+        wheel_bg = Ellipse()
+    center = BoxLayout(orientation="vertical", size_hint=(None, None))
+    round_bg(center, (1.0, 0.78, 0.15), dp(70), line=(1, 1, 1))
+    c_title = Text("[b]Greedy[/b]", 22, (0.55, 0.1, 0.85), halign="center", wrap=False)
+    c_time = Text("", 26, (0.1, 0.5, 0.9), halign="center", wrap=False, outline_width=2,
+                  outline_color=(1, 1, 1, 1))
+    center.add_widget(c_title)
+    center.add_widget(c_time)
+    ring.add_widget(center)
+    cells = []
+    for i, (pic, mult) in enumerate(GREEDY2):
+        c = Tile(A + pic + ".png", "[b]x%d[/b]" % mult, "Mera: 0", img=dp(40), size=15,
+                 color=(0.45, 0.08, 0.10, 0.95), size_hint=(None, None))
+        c.label.color = (1, 0.85, 0.35, 1)
+        c.sub.color = (1, 1, 1, 0.9)
+        c.bind(on_release=lambda *a, i=i: bet(i))
+        cells.append(c)
+        ring.add_widget(c)
+
+    def place(*a):
+        sz = min(ring.width, ring.height)
+        cx, cy = ring.center
+        wheel_bg.pos, wheel_bg.size = (cx - sz * 0.46, cy - sz * 0.46), (sz * 0.92, sz * 0.92)
+        center.size = (sz * 0.34, sz * 0.34)
+        center.center = (cx, cy)
+        for k, c in enumerate(cells):
+            ang = math.pi / 2 - k * math.pi / 4
+            c.size = (sz * 0.25, sz * 0.25)
+            c.center = (cx + math.cos(ang) * sz * 0.36, cy + math.sin(ang) * sz * 0.36)
+    ring.bind(pos=place, size=place)
+    status = Text("", 18, (1, 0.9, 0.4), halign="center", size_hint=(1, None), height=dp(28),
+                  pos_hint={"x": 0, "y": 0.27}, outline_width=2, outline_color=(0, 0, 0, 1))
+    root.add_widget(status)
+    hist = BoxLayout(size_hint=(0.96, None), height=dp(40), pos_hint={"center_x": 0.5, "y": 0.18},
+                     spacing=dp(2))
+    round_bg(hist, (0.35, 0.06, 0.06, 0.95), dp(12), line=(1, 0.8, 0.3))
+    root.add_widget(hist)
+    _chip_row(root, st, 0.06)
+
+    def bet(i):
+        if rnd.busy:
+            M.toast("Round chal raha hai, agle round mein")
+            return
+        if not s.spend(st["chip"]):
+            M.toast("Coins kam hain", C.red)
+            return
+        st["bets"][i] += st["chip"]
+        cells[i].sub.text = "Mera: %s" % fmt(st["bets"][i])
+        refresh()
+
+    class _Lbl:                              # countdown goes into the middle circle
+        def __setattr__(self, k, v):
+            if k == "text":
+                import re
+                n = re.findall(r"\d+", v)
+                c_time.text = ("[b]%ss[/b]" % n[0]) if n else "[b]...[/b]"
+
+    def spin(done):
+        total = sum(st["bets"])
+        picks = [i for i, v in enumerate(st["bets"]) if v]
+        mults = [m for _, m in GREEDY2]
+        if picks and s.win(1.5 / mults[random.choice(picks)] * 2):
+            win_i = random.choice(picks)
+        else:
+            win_i = random.choices(range(8), weights=[1.0 / m for m in mults])[0]
+            if picks and win_i in picks and len(picks) < 8:
+                win_i = random.choice([k for k in range(8) if k not in picks])
+        steps = 24 + win_i
+        cnt = {"n": 0}
+
+        def step(dt):
+            k = cnt["n"] % 8
+            for j, c in enumerate(cells):
+                c.set_color((1.0, 0.8, 0.2, 1) if j == k else (0.45, 0.08, 0.10, 0.95))
+            cnt["n"] += 1
+            if cnt["n"] > steps:
+                win = st["bets"][k] * mults[k]
+                if win:
+                    s.add(win)
+                    status.text = "[b]x%d  +%s![/b]" % (mults[k], fmt(win))
+                else:
+                    status.text = "x%d aaya" % mults[k]
+                if total:
+                    s.task("game")
+                hist.add_widget(Image(source=A + GREEDY2[k][0] + ".png", size_hint_x=None,
+                                      width=dp(34)), index=len(hist.children))
+                while len(hist.children) > 9:
+                    hist.remove_widget(hist.children[0])
+                st["bets"] = [0] * 8
+                for c in cells:
+                    c.sub.text = "Mera: 0"
+                refresh()
+                M.app().refresh()
+                Clock.schedule_once(lambda dt: done(), 2.0)
+                return
+            Clock.schedule_once(step, 0.05 + (cnt["n"] / float(steps)) ** 3 * 0.35)
+        step(0)
+    rnd = _Round(_Lbl(), spin)
+    mv.bind(on_dismiss=lambda *a: rnd.stop())
+    mv.open()
+
+
+# =================================================================== Dragon & Tiger (rounds)
+CARD_TXT = {1: "A", 11: "J", 12: "Q", 13: "K"}
+
+
+def dragon_tiger():
+    s = M.app().store
+    mv, root = _panel("bg_dragon.jpg", 0.9)
+    refresh = _top_bar(root, "Dragon Tiger", mv)
+    st = {"chip": 500, "bets": {"dragon": 0, "tie": 0, "tiger": 0}}
+    PAY = {"dragon": 2, "tie": 8, "tiger": 2}
+    table = FloatLayout(size_hint=(1, 0.3), pos_hint={"x": 0, "top": 0.8})
+    root.add_widget(table)
+    cards = {}
+    for key, pic, x in (("dragon", "card_red", 0.22), ("tiger", "card_blue", 0.78)):
+        holder = FloatLayout(size_hint=(0.26, 0.95), pos_hint={"center_x": x, "center_y": 0.5})
+        img = Image(source=A + pic + ".png", fit_mode="contain",
+                    size_hint=(1, 1), pos_hint={"x": 0, "y": 0})
+        face = Text("", 46, C.white, bold=True, halign="center", wrap=False,
+                    size_hint=(1, 1), pos_hint={"x": 0, "y": 0}, outline_width=3,
+                    outline_color=(0, 0, 0, 1))
+        holder.add_widget(img)
+        holder.add_widget(face)
+        table.add_widget(holder)
+        cards[key] = (img, face, pic)
+    timer = Text("", 34, (1, 0.85, 0.2), halign="center", wrap=False, size_hint=(0.3, 0.5),
+                 pos_hint={"center_x": 0.5, "center_y": 0.5}, outline_width=3,
+                 outline_color=(0.4, 0.1, 0, 1))
+    table.add_widget(timer)
+    hist = BoxLayout(size_hint=(0.94, None), height=dp(34), pos_hint={"center_x": 0.5, "y": 0.43},
+                     spacing=dp(3), padding=(dp(8), dp(4)))
+    round_bg(hist, (0, 0, 0, 0.45), dp(12))
+    root.add_widget(hist)
+    areas = BoxLayout(size_hint=(0.96, 0.22), pos_hint={"center_x": 0.5, "y": 0.19}, spacing=dp(6))
+    btns = {}
+    for key, nm, col in (("dragon", "Dragon", (0.65, 0.08, 0.08, 0.92)),
+                         ("tie", "Tie", (0.55, 0.32, 0.08, 0.92)),
+                         ("tiger", "Tiger", (0.08, 0.22, 0.65, 0.92))):
+        b = Tile(A + ("card_red" if key == "dragon" else "card_blue" if key == "tiger" else "chip_25K")
+                 + ".png", "[b]%s  x%d[/b]" % (nm, PAY[key]), "Mera: 0", img=dp(44), size=15,
+                 color=col)
+        b.label.color = (1, 0.9, 0.5, 1)
+        b.sub.color = (1, 1, 1, 0.9)
+        b.bind(on_release=lambda *a, k=key: bet(k))
+        btns[key] = b
+        areas.add_widget(b)
+    root.add_widget(areas)
+    _chip_row(root, st, 0.07)
+
+    def bet(k):
+        if rnd.busy:
+            M.toast("Cards khul rahe hain, agle round mein")
+            return
+        if not s.spend(st["chip"]):
+            M.toast("Coins kam hain", C.red)
+            return
+        st["bets"][k] += st["chip"]
+        btns[k].sub.text = "Mera: %s" % fmt(st["bets"][k])
+        refresh()
+
+    def spin(done):
+        picks = [k for k, v in st["bets"].items() if v]
+        total = sum(st["bets"].values())
+        if picks and s.win(0.9):
+            want = random.choice(picks)
+            if want == "tie" and not s.win(0.35):
+                want = random.choice(["dragon", "tiger"])
+        else:
+            want = random.choice(["dragon", "tiger"] + (["tie"] if random.random() < 0.08 else []))
+            if picks and want in picks and len(picks) < 3:
+                want = random.choice([k for k in ("dragon", "tiger") if k not in picks] or ["dragon"])
+        if want == "tie":
+            d = t = random.randint(1, 13)
+        else:
+            hi, lo = sorted(random.sample(range(1, 14), 2), reverse=True)
+            d, t = (hi, lo) if want == "dragon" else (lo, hi)
+
+        def show(key, val):
+            img, face, pic = cards[key]
+            a = Animation(opacity=0.3, d=0.2) + Animation(opacity=1, d=0.2)
+            a.start(img)
+            face.text = CARD_TXT.get(val, str(val))
+
+        def end(dt):
+            win = st["bets"][want] * PAY[want]
+            if want == "tie":       # tie: half of dragon/tiger bets come back
+                win += (st["bets"]["dragon"] + st["bets"]["tiger"]) // 2
+            if win:
+                s.add(win)
+                timer.text = "[b]+%s[/b]" % fmt(win)
+            else:
+                timer.text = "[b]%s[/b]" % want.upper()
+            if total:
+                s.task("game")
+            dot = Widget(size_hint_x=None, width=dp(24))
+            col = {"dragon": (0.9, 0.2, 0.15), "tiger": (0.2, 0.45, 1), "tie": (0.2, 0.8, 0.3)}[want]
+            with dot.canvas:
+                Color(*col, 1)
+                e = Ellipse()
+            dot.bind(pos=lambda w, *a: setattr(e, "pos", (w.x, w.center_y - dp(10))),
+                     size=lambda w, *a: setattr(e, "size", (dp(20), dp(20))))
+            hist.add_widget(dot, index=len(hist.children))
+            while len(hist.children) > 12:
+                hist.remove_widget(hist.children[0])
+            for k in st["bets"]:
+                st["bets"][k] = 0
+                btns[k].sub.text = "Mera: 0"
+            refresh()
+            M.app().refresh()
+
+            def reset(dt):
+                for key in cards:
+                    cards[key][1].text = ""
+                done()
+            Clock.schedule_once(reset, 2.2)
+        Clock.schedule_once(lambda dt: show("dragon", d), 0.4)
+        Clock.schedule_once(lambda dt: show("tiger", t), 1.2)
+        Clock.schedule_once(end, 1.8)
+
+    class _T:
+        def __setattr__(self, k, v):
+            if k == "text":
+                timer.text = v.replace("Bet lagayen: ", "")
+    rnd = _Round(_T(), spin)
+    mv.bind(on_dismiss=lambda *a: rnd.stop())
+    mv.open()
