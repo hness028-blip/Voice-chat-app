@@ -849,9 +849,18 @@ def room_header(room):
         title = "[color=%s]%s[/color]" % (M.hexc(C.main), title)
     mid.add_widget(Text("[b]%s[/b]" % title, 17, (1, 1, 1), wrap=False, shorten=True))
     r2 = BoxLayout(spacing=dp(6))
-    room.online_lbl = Text("Room:%s" % room.rid, 12, (0.8, 0.8, 0.85), wrap=False,
-                           size_hint_x=None, width=dp(110))
-    r2.add_widget(room.online_lbl)
+    r2.add_widget(Text("Room:%s" % room.rid, 12, (0.8, 0.8, 0.85), wrap=False,
+                       size_hint_x=None, width=dp(110)))
+    # the voice code keeps writing "ID | online N | awaaz ON" into online_lbl; keep that
+    # label OFF the screen (it overlapped the header) and only show the number of people
+    room.online_lbl = Text("", 1, (0, 0, 0, 0))
+
+    def _online(w, txt):
+        import re as _re
+        m = _re.search(r"online (\d+)", txt or "")
+        if m and getattr(room, "online_cnt", None) is not None:
+            room.online_cnt.text = "[b]%s[/b] on" % m.group(1)
+    room.online_lbl.bind(text=_online)
     r2.add_widget(pill("Lv.%d" % room_level(s.d.get("room_exp", 0))[0], (0.10, 0.55, 0.30), size=10))
     r2.add_widget(Widget())
     mid.add_widget(r2)
