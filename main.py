@@ -5,6 +5,7 @@ import sys
 import traceback
 
 import games2
+import voice
 
 from kivy.animation import Animation
 from kivy.app import App
@@ -179,7 +180,56 @@ class RoomScreen(Screen):
 
     def open_room(self, title, rid, seats):
         self.title, self.rid, self.nseats = title, rid, seats
+        if getattr(self, "voice", None) is None:
+            self.voice = voice.RoomVoice(app().store)
+        self.voice.leave()
         self.build()
+        if self.voice.available():
+            voice.ask_mic(lambda ok: self._voice_go(ok))
+
+    def _voice_go(self, ok):
+        if not ok:
+            self.say_sys("Mic ki ijazat nahi mili - aap sun sakte hain, bol nahi sakte.")
+        self.voice.enter(self.rid)
+        self.say_sys("Asli awaaz on ho rahi hai...")
+
+    def real_voice(self):
+        return getattr(self, "voice", None) is not None and self.voice.available()
+
+    def voice_tick(self, dt):
+        if not self.real_voice() or not self.voice.channel:
+            return
+        ppl = self.voice.people()
+        self.voice.fetch_names([p[0] for p in ppl])
+        taken = {}
+        for uid, seat_no, vol in ppl:
+            if 1 <= seat_no <= len(self.seats):
+                taken[seat_no] = (uid, vol)
+        for st in self.seats:
+            if st is self.my_seat:
+                lv = self.voice.my_volume()
+                st.ring._c.rgba = rgba(C.mint if lv > 12 else C.main)
+                continue
+            if st.n in taken:
+                uid, vol = taken[st.n]
+                info = self.voice.names.get(uid) or {}
+                nm = info.get("name") or ("ID %s" % uid)
+                if getattr(st, "real_uid", None) != uid or st.user != nm:
+                    st.set_user(nm, info.get("svip", 0))
+                    st.uid = str(uid)
+                    st.real_uid = uid
+                st.ring._c.rgba = rgba(C.mint if vol > 12 else (C.gold if info.get("svip") else C.two))
+            elif getattr(st, "real_uid", None) is not None:
+                st.set_user(None)
+                st.real_uid = None
+        try:
+            if self.voice.ok:
+                self.online_lbl.text = "ID: %s   |   online %d   |   awaaz ON" % (
+                    self.rid, 1 + len(ppl))
+            elif self.voice.status:
+                self.online_lbl.text = "ID: %s   |   awaaz: %s" % (self.rid, self.voice.status[:30])
+        except Exception:
+            pass
 
     # ----- layout -----
     def build(self):
@@ -196,8 +246,9 @@ class RoomScreen(Screen):
         if s.has("Colored room name"):
             title = "[color=%s]%s[/color]" % (hexc(C.main), title)
         info.add_widget(Text("[b]%s[/b]" % title, 16, wrap=False, shorten=True))
-        info.add_widget(Text("ID: %s   |   online %d" % (self.rid, 1 + len(BOTS)), 11, C.sub,
-                             wrap=False))
+        self.online_lbl = Text("ID: %s   |   online %d" % (
+            self.rid, 1 if self.real_voice() else 1 + len(BOTS)), 11, C.sub, wrap=False)
+        info.add_widget(self.online_lbl)
         top.add_widget(info)
         seats_btn = Btn("%d seats" % self.nseats, C.soft, C.text, 12,
                         size_hint=(None, None), width=dp(84), height=dp(38))
@@ -218,8 +269,9 @@ class RoomScreen(Screen):
         b.add_widget(sv)
         free = list(range(1, self.nseats))
         random.shuffle(free)
-        for (nm, lv), i in zip(BOTS, free):
-            self.seats[i].set_user(nm, lv)
+        if not self.real_voice():              # no real voice here: show demo people
+            for (nm, lv), i in zip(BOTS, free):
+                self.seats[i].set_user(nm, lv)
 
         chat_card = Card(color=C.soft, shadow=False, padding=dp(10))
         self.chat = BoxLayout(orientation="vertical", spacing=dp(4))
@@ -244,9 +296,14 @@ class RoomScreen(Screen):
         b.add_widget(bar)
         Clock.unschedule(self.bot_tick)
         Clock.schedule_interval(self.bot_tick, 6)
+        Clock.unschedule(self.voice_tick)
+        Clock.schedule_interval(self.voice_tick, 0.5)
 
     def on_leave(self, *a):
         Clock.unschedule(self.bot_tick)
+        Clock.unschedule(self.voice_tick)
+        if getattr(self, "voice", None) is not None:
+            self.voice.leave()
 
     def change_seats(self):
         if not self.is_owner():
@@ -259,6 +316,8 @@ class RoomScreen(Screen):
             n = 15
         self.nseats = n
         app().store["seats"] = n
+        if self.real_voice() and self.my_seat is not None:
+            self.voice.sit(0)
         self.build()
 
     # ----- chat -----
@@ -279,6 +338,8 @@ class RoomScreen(Screen):
         self.add_line("[b]%s:[/b] %s" % (name_markup(s["name"], s), msg))
 
     def bot_tick(self, dt):
+        if self.real_voice():
+            return
         if random.random() < 0.5:
             occupied = [x for x in self.seats if x.user and x is not self.my_seat]
             if occupied:
@@ -294,10 +355,14 @@ class RoomScreen(Screen):
             seat.set_user(s["name"], s.svip(), me=True)
             self.my_seat = seat
             s.task("mic")
+            if self.real_voice():
+                self.voice.sit(seat.n)
             self.say_sys("%s seat %d par aa gaye (mic)" % (s["name"], seat.n))
         elif seat is self.my_seat:
             seat.set_user(None)
             self.my_seat = None
+            if self.real_voice():
+                self.voice.sit(0)
             self.say_sys("%s mic se utar gaye" % s["name"])
         else:
             self.open_profile(seat)

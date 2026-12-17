@@ -12,6 +12,8 @@
 //   GET  /vc/admin/log              coin history (90 days)
 //   GET  /vc/admin/reports           POST /vc/admin/report_done {key}
 //   GET/POST /vc/admin/settings      {win_rate, lucky_backup, app_off, notice}
+//   POST /vc/token   {uid, channel}  -> {token, app_id}   (Agora voice; needs secret AGORA_CERT)
+//   POST /vc/names   {uids:[...]}    -> {uid: name}
 
 const DEFAULTS = { win_rate: 0.45, lucky_backup: 0.6, app_off: false, notice: "" };
 
@@ -62,6 +64,24 @@ export default {
         settings: { win_rate: s.win_rate, lucky_backup: s.lucky_backup },
         app_off: !!s.app_off, notice: s.notice || "",
       });
+    }
+
+    if (p === "/vc/token") {
+      if (!env.AGORA_CERT) return json({ error: "no AGORA_CERT secret" }, 500);
+      const u = await env.VC_KV.get("user:" + String(body.uid || "").slice(0, 20), "json");
+      if (u && u.blocked) return json({ error: "blocked" }, 403);
+      const token = await agoraToken(AGORA_APP_ID, env.AGORA_CERT,
+        String(body.channel || "").slice(0, 64), Number(body.agora_uid || 0), 24 * 3600);
+      return json({ token, app_id: AGORA_APP_ID });
+    }
+
+    if (p === "/vc/names") {
+      const out = {};
+      for (const id of (body.uids || []).slice(0, 40)) {
+        const u = await env.VC_KV.get("user:" + String(id), "json");
+        out[id] = u ? { name: u.name || "", svip: u.svip || 0 } : { name: "", svip: 0 };
+      }
+      return json(out);
     }
 
     if (p === "/vc/report") {
@@ -165,4 +185,44 @@ async function adminPage() {
     if (r.ok) html = await r.text();
   } catch (e) {}
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+}
+
+// ---------------- Agora AccessToken2 (RTC) ----------------
+const AGORA_APP_ID = "c9f3ba0fb7904dbc95249f297f237b20";
+
+function u16(n) { return [n & 255, (n >> 8) & 255]; }
+function u32(n) { return [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255]; }
+function str(b) { return [...u16(b.length), ...b]; }
+const enc = (s) => [...new TextEncoder().encode(s)];
+
+async function hmac(keyBytes, msgBytes) {
+  const k = await crypto.subtle.importKey("raw", new Uint8Array(keyBytes),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new Uint8Array(msgBytes)))];
+}
+
+async function deflate(bytes) {
+  const cs = new CompressionStream("deflate");
+  const w = cs.writable.getWriter();
+  w.write(new Uint8Array(bytes)); w.close();
+  return [...new Uint8Array(await new Response(cs.readable).arrayBuffer())];
+}
+
+async function agoraToken(appId, appCert, channel, uid, ttl) {
+  const issue = Math.floor(Date.now() / 1000);
+  const salt = 1 + Math.floor(Math.random() * 99999998);
+  const exp = ttl;
+  // RTC service: join, publish audio, publish video, publish data
+  const privs = [[1, exp], [2, exp], [3, exp], [4, exp]];
+  const service = [...u16(1), ...u16(privs.length),
+    ...privs.flatMap(([k, v]) => [...u16(k), ...u32(v)]),
+    ...str(enc(channel)), ...str(enc(uid ? String(uid) : ""))];
+  const info = [...str(enc(appId)), ...u32(issue), ...u32(exp), ...u32(salt), ...u16(1), ...service];
+  let key = await hmac(u32(issue), enc(appCert));
+  key = await hmac(u32(salt), key);
+  const sig = await hmac(key, info);
+  const packed = await deflate([...str(sig), ...info]);
+  let bin = "";
+  for (const b of packed) bin += String.fromCharCode(b);
+  return "007" + btoa(bin);
 }
