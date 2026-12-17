@@ -45,8 +45,34 @@ jobs:
             .buildozer
           key: buildozer-${{ hashFiles('buildozer.spec') }}
 
+      - name: Use fixed signing key (same key every build)
+        env:
+          KS: ${{ secrets.AFFI_DEBUG_KEYSTORE }}
+        run: |
+          if [ -n "$KS" ]; then
+            mkdir -p ~/.android
+            echo "$KS" | base64 -d > ~/.android/debug.keystore
+            echo "fixed signing key in use"
+          else
+            echo "No AFFI_DEBUG_KEYSTORE secret yet - using a random key"
+          fi
+
       - name: Build APK
         run: yes | buildozer -v android debug
+
+      - name: Sign APK with the fixed key (same key every build)
+        env:
+          KS: ${{ secrets.AFFI_DEBUG_KEYSTORE }}
+        run: |
+          AS=$(ls ~/.buildozer/android/platform/android-sdk/build-tools/*/apksigner | tail -1)
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > /tmp/vc.keystore
+            for f in bin/*.apk; do
+              "$AS" sign --ks /tmp/vc.keystore --ks-pass pass:android \
+                --ks-key-alias androiddebugkey --key-pass pass:android "$f"
+            done
+            rm -f /tmp/vc.keystore
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
