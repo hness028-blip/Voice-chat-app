@@ -176,8 +176,8 @@ def run_all(dt):
                    ("svip8", lambda: look2.open_svip_page(8)),
                    ("win_banner", lambda: look2.win_banner("Bounty Football", 45000)),
                    ("emoji_panel", lambda: __import__("look4").open_emojis(a.room)),
-                   ("emoji_on_photo", lambda: a.room.my_seat.show_emoji("emo_vw_love")),
-                   ("fly_kiss", lambda: __import__("look4").fly(a.room, a.room.my_seat, "emo_vw_kiss", "emo_vw_heart"))):
+                   ("emoji_on_photo", lambda: (a.room.my_seat or a.room.seats[3]).show_emoji("emo_vw_love")),
+                   ("fly_kiss", lambda: __import__("look4").fly(a.room, a.room.my_seat or a.room.seats[3], "emo_vw_kiss", "emo_vw_heart"))):
         seq.append(("open " + nm, fn, 1.2))
         seq.append(("shot " + nm, lambda nm=nm: shot(nm), 0.2))
         seq.append(("press " + nm, lambda: [press_all(m, skip=("<", "x", "[b]<[/b]")) for m in modals()[:1]], 1.0))
