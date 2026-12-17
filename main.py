@@ -102,7 +102,9 @@ class Seat(BoxLayout):
                          size=(dp(42), dp(42)), opacity=0)
         self.frame = Image(source=A + "frame_silver.png", size_hint=(None, None),
                            size=(dp(86), dp(86)), opacity=0)
-        for w in (self.ring, self.pic, self.frame, self.emo):
+        self.halo = SpinImage(source=A + "halo.png", size_hint=(None, None),
+                              size=(dp(76), dp(76)), opacity=0)
+        for w in (self.halo, self.ring, self.pic, self.frame, self.emo):
             self.holder.add_widget(w)
         self.holder.bind(pos=self._place, size=self._place)
         self.add_widget(self.holder)
@@ -118,6 +120,7 @@ class Seat(BoxLayout):
         self.ring.center = (cx, cy)
         self.pic.center = (cx, cy)
         self.frame.center = (cx, cy)
+        self.halo.center = (cx, cy)
         self.emo.center = (cx + dp(18), cy + dp(14))
 
     # A seat changes only on a real tap that started AND ended on this seat
@@ -144,7 +147,9 @@ class Seat(BoxLayout):
             self.ring._c.rgba = rgba(C.soft)
             self.name.text = str(self.n)
             self.frame.opacity = 0
+            self.halo.opacity = 0
         else:
+            self.halo.opacity = 0.9 if svip >= 1 else 0
             self.pic.source = A + "avatar.png"
             self.pic.size = (dp(54), dp(54))
             self.ring._c.rgba = rgba(C.gold if svip >= 1 else (C.main if me else C.two))
@@ -220,6 +225,7 @@ class RoomScreen(Screen):
             if st is self.my_seat:
                 lv = self.voice.my_volume()
                 st.ring._c.rgba = rgba(C.mint if lv > 12 else C.main)
+                st.halo.opacity = 1 if lv > 12 else (0.9 if app().store.svip() else 0)
                 continue
             if st.n in taken:
                 uid, vol = taken[st.n]
@@ -230,6 +236,7 @@ class RoomScreen(Screen):
                     st.uid = str(uid)
                     st.real_uid = uid
                 st.ring._c.rgba = rgba(C.mint if vol > 12 else (C.gold if info.get("svip") else C.two))
+                st.halo.opacity = 1 if (vol > 12 or info.get("svip")) else 0
             elif getattr(st, "real_uid", None) is not None:
                 st.set_user(None)
                 st.real_uid = None
@@ -310,6 +317,8 @@ class RoomScreen(Screen):
         Clock.schedule_interval(self.bot_tick, 6)
         Clock.unschedule(self.voice_tick)
         Clock.schedule_interval(self.voice_tick, 0.5)
+        Clock.unschedule(self.spin_halos)
+        Clock.schedule_interval(self.spin_halos, 1 / 30.0)
 
     def open_room_games(self):
         mv, box = sheet("Games", 0.5)
@@ -326,7 +335,13 @@ class RoomScreen(Screen):
         box.add_widget(g)
         mv.open()
 
+    def spin_halos(self, dt):
+        for st in getattr(self, "seats", []):
+            if st.halo.opacity > 0:
+                st.halo.angle = (st.halo.angle - 2) % 360
+
     def on_leave(self, *a):
+        Clock.unschedule(self.spin_halos)
         Clock.unschedule(self.bot_tick)
         Clock.unschedule(self.voice_tick)
         if getattr(self, "voice", None) is not None:
@@ -701,18 +716,28 @@ class RoomScreen(Screen):
 # =====================================================================
 #  HOME TABS
 # =====================================================================
+def banner_carousel():
+    """Shiny banners that slide by themselves, with a soft breathing glow."""
+    from kivy.uix.carousel import Carousel
+    car = Carousel(direction="right", loop=True, size_hint_y=None, height=dp(140))
+    for i in (1, 2, 3):
+        im = SpinImage(source=A + "banner_%d.png" % i, fit_mode="contain")
+        car.add_widget(im)
+        a = (Animation(zoom=1.03, d=1.6, t="in_out_sine") +
+             Animation(zoom=1.0, d=1.6, t="in_out_sine"))
+        a.repeat = True
+        a.start(im)
+    ev = Clock.schedule_interval(lambda dt: car.load_next(), 3.5)
+    car.bind(parent=lambda w, p: ev.cancel() if p is None else None)
+    return car
+
+
 class RoomsTab(BoxLayout):
     def __init__(self, **kw):
         super().__init__(orientation="vertical", **kw)
         s = app().store
         col = vbox(spacing=dp(12))
-        hello = Card(color=C.main, size_hint_y=None, height=dp(110), orientation="horizontal")
-        t = BoxLayout(orientation="vertical")
-        t.add_widget(Text("[b]Salaam, %s![/b]" % s["name"], 20, C.white))
-        t.add_widget(Text("Apna room kholein ya kisi room mein jayen", 13, C.white))
-        hello.add_widget(t)
-        hello.add_widget(Image(source=A + "mic.png", size_hint_x=None, width=dp(80)))
-        col.add_widget(hello)
+        col.add_widget(banner_carousel())
         mine = Btn("Mera room kholo", C.two, height=dp(50))
         mine.bind(on_release=lambda *a: app().enter_room(s["room_name"], s["uid"], s["seats"]))
         col.add_widget(mine)
@@ -951,6 +976,9 @@ class MeTab(BoxLayout):
             stats.add_widget(b)
         col.add_widget(stats)
 
+        ob = Btn("Owner Panel (sirf malik)", (0.55, 0.12, 0.2), size=14, height=dp(46))
+        ob.bind(on_release=lambda *a: app().open_named("owner"))
+        col.add_widget(ob)
         col.add_widget(Text("[b]Settings[/b]", 17, size_hint_y=None, height=dp(28)))
         nm_row = Card(orientation="horizontal", size_hint_y=None, height=dp(66))
         self.name_in = TextInput(text=s["name"], multiline=False, font_size=dp(15),
@@ -1085,6 +1113,201 @@ def build_frames(col):
             s["frame"] = fid
             toast("%s frame khareed liya aur lag gaya!" % name, C.mint)
         app().open_named("frames")
+
+
+def _bg_call(fn, done):
+    import threading
+
+    def run():
+        try:
+            r = fn()
+            Clock.schedule_once(lambda dt: done(r, None))
+        except Exception as e:
+            err = str(e)
+            Clock.schedule_once(lambda dt: done(None, err))
+    threading.Thread(target=run, daemon=True).start()
+
+
+def build_owner(col):
+    """The owner controls everything from inside the app (same as the web panel)."""
+    s = app().store
+    if not s.d.get("admin_pass"):
+        col.add_widget(Text("Admin password daalein (wahi jo Cloudflare mein ADMIN_PASS hai).",
+                            13, C.sub, size_hint_y=None))
+        pw = TextInput(password=True, multiline=False, size_hint_y=None, height=dp(48),
+                       font_size=dp(15), background_color=rgba(C.soft),
+                       foreground_color=rgba(C.text))
+        col.add_widget(pw)
+        go = Btn("Kholo", C.main)
+        col.add_widget(go)
+
+        def check(*a):
+            s.d["admin_pass"] = pw.text.strip()
+
+            def done(r, err):
+                if err:
+                    s.d["admin_pass"] = ""
+                    toast("Password galat ya server nahi mila", C.red)
+                else:
+                    s.save()
+                    app().open_named("owner")
+            _bg_call(lambda: s.admin_call("settings"), done)
+        go.bind(on_release=check)
+        return
+
+    stats = Text("Load ho raha hai...", 14, C.text, size_hint_y=None)
+    col.add_widget(stats)
+
+    # ---- one ID: coins / block ----
+    card = Card(orientation="vertical", size_hint_y=None, height=dp(300), spacing=dp(6))
+    card.add_widget(Text("[b]ID se kaam[/b]", 16, size_hint_y=None, height=dp(24)))
+    uid = TextInput(hint_text="User ID", multiline=False, input_filter="int", size_hint_y=None,
+                    height=dp(44), background_color=rgba(C.soft), foreground_color=rgba(C.text))
+    card.add_widget(uid)
+    info = Text("", 12, C.sub, size_hint_y=None, height=dp(20))
+    card.add_widget(info)
+    quick = GridLayout(cols=4, spacing=dp(6), size_hint_y=None, height=dp(44))
+    for amt in (10000, 50000, 100000, 500000):
+        b = Btn("+%s" % fmt(amt), C.gold, C.text if sum(C.text) < 1.5 else (0.1, 0.1, 0.1),
+                size=12, height=dp(42))
+        b.bind(on_release=lambda *a, amt=amt: send_coins(amt))
+        quick.add_widget(b)
+    card.add_widget(quick)
+    amt_in = TextInput(hint_text="Coins (minus = wapas lo, jaise -5000)", multiline=False,
+                       size_hint_y=None, height=dp(44), background_color=rgba(C.soft),
+                       foreground_color=rgba(C.text))
+    card.add_widget(amt_in)
+    row = GridLayout(cols=3, spacing=dp(6), size_hint_y=None, height=dp(46))
+    for label, col_, fn in (("Coins bhejo", C.main, lambda: send_coins(amt_in.text)),
+                            ("Block", C.red, lambda: block(True)),
+                            ("Unblock", C.mint, lambda: block(False))):
+        b = Btn(label, col_, size=13, height=dp(44))
+        b.bind(on_release=lambda *a, fn=fn: fn())
+        row.add_widget(b)
+    card.add_widget(row)
+    col.add_widget(card)
+
+    def send_coins(n):
+        try:
+            n = int(str(n).replace(",", ""))
+        except Exception:
+            return toast("Coins likho", C.red)
+        if not uid.text.strip():
+            return toast("ID likho", C.red)
+        _bg_call(lambda: s.admin_call("coins", {"uid": uid.text.strip(), "coins": n}),
+                 lambda r, e: toast(e or ("%s coins ID %s ko bhej diye" % (fmt(n), uid.text)),
+                                    C.red if e else C.mint))
+
+    def block(on):
+        if not uid.text.strip():
+            return toast("ID likho", C.red)
+        what = "block" if on else "unblock"
+        _bg_call(lambda: s.admin_call(what, {"uid": uid.text.strip(), "reason": "Owner"}),
+                 lambda r, e: (toast(e or ("ID %s %s" % (uid.text, what)),
+                                     C.red if e else C.mint), load()))
+
+    # ---- settings ----
+    from kivy.uix.slider import Slider
+    sc = Card(orientation="vertical", size_hint_y=None, height=dp(330), spacing=dp(4))
+    sc.add_widget(Text("[b]Settings[/b]", 16, size_hint_y=None, height=dp(24)))
+    win_l = Text("", 13, size_hint_y=None, height=dp(20))
+    win = Slider(min=0, max=100, step=1, size_hint_y=None, height=dp(36))
+    luck_l = Text("", 13, size_hint_y=None, height=dp(20))
+    luck = Slider(min=0, max=100, step=1, size_hint_y=None, height=dp(36))
+    win.bind(value=lambda w, v: setattr(win_l, "text", "Games jeetne ka chance: %d%%" % v))
+    luck.bind(value=lambda w, v: setattr(luck_l, "text", "Lucky gift backup: %d%%" % v))
+    notice = TextInput(hint_text="Sab ko notice", size_hint_y=None, height=dp(60),
+                       background_color=rgba(C.soft), foreground_color=rgba(C.text))
+    off_btn = Btn("", C.soft, C.text, 13, height=dp(42))
+    state = {"off": False}
+
+    def paint_off():
+        off_btn.text = "App: BAND (sab ke liye)" if state["off"] else "App: CHAL rahi hai"
+        off_btn.set_color(C.red if state["off"] else C.mint)
+    off_btn.bind(on_release=lambda *a: (state.update(off=not state["off"]), paint_off()))
+    save = Btn("Save settings", C.main, height=dp(44))
+    for w in (win_l, win, luck_l, luck, notice, off_btn, save):
+        sc.add_widget(w)
+    col.add_widget(sc)
+
+    def do_save(*a):
+        payload = {"win_rate": win.value / 100.0, "lucky_backup": luck.value / 100.0,
+                   "notice": notice.text, "app_off": state["off"]}
+        _bg_call(lambda: s.admin_call("settings", payload),
+                 lambda r, e: toast(e or "Settings save ho gayi", C.red if e else C.mint))
+    save.bind(on_release=do_save)
+
+    # ---- complaints + users ----
+    rep_box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
+    rep_box.bind(minimum_height=rep_box.setter("height"))
+    col.add_widget(Text("[b]Complaints[/b]", 16, size_hint_y=None, height=dp(26)))
+    col.add_widget(rep_box)
+    users_box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(4))
+    users_box.bind(minimum_height=users_box.setter("height"))
+    col.add_widget(Text("[b]Users (naye pehle)[/b]", 16, size_hint_y=None, height=dp(26)))
+    col.add_widget(users_box)
+    out = Btn("Owner panel se logout", C.soft, C.text, 12, height=dp(40))
+    out.bind(on_release=lambda *a: (s.d.update(admin_pass=""), s.save(), app().go("home")))
+    col.add_widget(out)
+
+    def load(*a):
+        def got_settings(r, e):
+            if r:
+                win.value = round(float(r.get("win_rate", 0.45)) * 100)
+                luck.value = round(float(r.get("lucky_backup", 0.6)) * 100)
+                notice.text = r.get("notice") or ""
+                state["off"] = bool(r.get("app_off"))
+                paint_off()
+        _bg_call(lambda: s.admin_call("settings"), got_settings)
+
+        def got_users(us, e):
+            users_box.clear_widgets()
+            if e:
+                stats.text = "Server: " + e[:60]
+                return
+            import time as _t
+            online = sum(1 for u in us if u.get("last") and _t.time() * 1000 - u["last"] < 30000)
+            blocked = sum(1 for u in us if u.get("blocked"))
+            stats.text = "[b]Users: %d   |   Online: %d   |   Blocked: %d[/b]" % (
+                len(us), online, blocked)
+            for u in us[:60]:
+                r = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
+                r.add_widget(Text("%s  [color=999999]ID %s  SVIP%s  coins %s[/color]%s" % (
+                    u.get("name") or "-", u.get("uid"), u.get("svip", 0), fmt(u.get("coins") or 0),
+                    "  [color=ff5566]blocked[/color]" if u.get("blocked") else ""), 12))
+                pick = Btn("Chuno", C.soft, C.text, 11, size_hint=(None, None), width=dp(64),
+                           height=dp(34))
+                pick.bind(on_release=lambda *a, i=u.get("uid"): (setattr(uid, "text", str(i)),
+                                                                 setattr(info, "text", "ID %s chuna" % i)))
+                r.add_widget(pick)
+                users_box.add_widget(r)
+        _bg_call(lambda: s.admin_call("users"), got_users)
+
+        def got_reports(rs, e):
+            rep_box.clear_widgets()
+            for rp in (rs or [])[:30]:
+                r = Card(orientation="vertical", size_hint_y=None, height=dp(96), padding=dp(8))
+                r.add_widget(Text("[b]%s[/b] (ID %s) ke khilaf: %s" % (
+                    rp.get("against_name", ""), rp.get("against", ""), rp.get("reason", "")), 12))
+                bb = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
+                b1 = Btn("Block", C.red, size=12, height=dp(34))
+                b2 = Btn("Theek hai", C.soft, C.text, 12, height=dp(34))
+                b1.bind(on_release=lambda *a, rp=rp: _bg_call(
+                    lambda: (s.admin_call("block", {"uid": rp.get("against"), "reason": "Complaint"}),
+                             s.admin_call("report_done", {"key": rp.get("key")})),
+                    lambda r_, e_: load()))
+                b2.bind(on_release=lambda *a, rp=rp: _bg_call(
+                    lambda: s.admin_call("report_done", {"key": rp.get("key")}),
+                    lambda r_, e_: load()))
+                bb.add_widget(b1)
+                bb.add_widget(b2)
+                r.add_widget(bb)
+                rep_box.add_widget(r)
+            if not rs:
+                rep_box.add_widget(Text("Koi complaint nahi", 12, C.sub, size_hint_y=None,
+                                        height=dp(22)))
+        _bg_call(lambda: s.admin_call("reports"), got_reports)
+    load()
 
 
 def build_wallet(col):
@@ -1545,7 +1768,8 @@ class VoiceChatApp(App):
             self.go("home")
             return
         builders = {"svip": ("SVIP", build_svip), "wallet": ("Wallet", build_wallet),
-                    "tasks": ("Daily Tasks", build_tasks), "frames": ("Frames", build_frames)}
+                    "tasks": ("Daily Tasks", build_tasks), "frames": ("Frames", build_frames),
+                    "owner": ("Owner Panel", build_owner)}
         title, fn = builders[which]
         if self.sm.has_screen(which):
             self.sm.remove_widget(self.sm.get_screen(which))

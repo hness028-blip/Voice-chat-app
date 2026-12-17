@@ -122,6 +122,24 @@ class Store:
         with urllib.request.urlopen(req, timeout=10, context=ctx) as r:
             return json.loads(r.read().decode())
 
+    def admin_call(self, what, payload=None):
+        """Owner panel inside the app: the same controls as the web admin page."""
+        url = self.admin.get("server")
+        import ssl
+        import urllib.request
+        try:
+            import certifi
+            ctx = ssl.create_default_context(cafile=certifi.where())
+        except Exception:
+            ctx = None
+        req = urllib.request.Request(
+            url.rstrip("/") + "/vc/admin/" + what,
+            data=json.dumps(payload).encode() if payload is not None else None,
+            headers={"User-Agent": "VoiceChatApp", "Content-Type": "application/json",
+                     "x-pass": self.d.get("admin_pass", "")})
+        with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
+            return json.loads(r.read().decode())
+
     def ping(self):
         """Ask the owner's server: am I blocked? any coins for me? new settings?"""
         try:
