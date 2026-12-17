@@ -317,7 +317,7 @@ class RoomScreen(Screen):
         for pic, nm, fn in (("fruit_wheel", "Fruit Wheel", games3.fruit_wheel),
                             ("team_6", "Bounty Ball", games3.bounty_ball),
                             ("game_slot", "Lucky 777", games2.slot_game),
-                            ("game_greedy", "Greedy", games2.greedy_game),
+                            ("game_greedy", "Greedy", games3.greedy),
                             ("game_dragon", "Dragon Tiger", games2.dragon_game),
                             ("game_wheel", "Lucky Wheel", wheel_game)):
             t = Tile(A + pic + ".png", nm, img=dp(54), size=12)
@@ -747,16 +747,17 @@ class GamesTab(BoxLayout):
                             C.sub, size_hint_y=None))
         g = GridLayout(cols=2, spacing=dp(12), size_hint_y=None)
         g.bind(minimum_height=g.setter("height"))
-        for pic, nm, sub, fn in (("game_wheel", "Lucky Wheel", "x1.5 - x5", wheel_game),
+        for pic, nm, sub, fn in (("team_6", "Bounty Ball", "x2 - x100", games3.bounty_ball),
+                                 ("fruit_wheel", "Fruit Wheel", "777 = x8", games3.fruit_wheel),
+                                 ("game_wheel", "Lucky Wheel", "x1.5 - x5", wheel_game),
                                  ("game_football", "Penalty Kick", "Goal = x2", football_game),
                                  ("game_race", "Speed Race", "Jeet = x3", race_game),
                                  ("game_fruit", "Fruit Pick", "Sahi = x2.5", fruit_game),
                                  ("game_slot", "Lucky 777", "Jackpot x20", games2.slot_game),
                                  ("game_dragon", "Dragon Tiger", "x2 / Tie x8",
                                   games2.dragon_game),
-                                 ("game_greedy", "Greedy", "x5 - x45", games2.greedy_game),
-                                 ("fruit_wheel", "Fruit Wheel", "777 = x8", games3.fruit_wheel),
-                                 ("team_6", "Bounty Ball", "x2 - x100", games3.bounty_ball)):
+                                 ("game_greedy", "Greedy", "x5 - x45", games3.greedy),
+                                 ):
             tl = Tile(A + pic + ".png", nm, sub, img=dp(96), size=15, size_hint_y=None,
                       height=dp(170))
             tl.bind(on_release=lambda *a, f=fn: f())
@@ -1406,6 +1407,12 @@ class Home(Screen):
 
     def __init__(self, **kw):
         super().__init__(name="home", **kw)
+        with self.canvas.before:                    # starry dark background
+            from kivy.graphics import Color as _C, Rectangle as _R
+            _C(1, 1, 1, 0.55)
+            self._bg = _R(source=A + "room_bg.jpg")
+        self.bind(pos=lambda *a: setattr(self._bg, "pos", self.pos),
+                  size=lambda *a: setattr(self._bg, "size", self.size))
         self.tab = "Rooms"
         self.box = BoxLayout(orientation="vertical")
         self.add_widget(self.box)

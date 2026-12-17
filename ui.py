@@ -80,7 +80,7 @@ def round_bg(widget, color, radius=dp(18), shadow=False, line=None):
             sr = RoundedRectangle(radius=[radius])
         col = Color(*rgba(color) if len(color) == 3 else color)
         rr = RoundedRectangle(radius=[radius])
-        Color(1, 1, 1, 0.06)                       # shine on the top half
+        Color(1, 1, 1, 0.10)                       # shine on the top half
         hl = RoundedRectangle(radius=[radius, radius, 0, 0])
         if line:
             lc = Color(*rgba(line))
@@ -106,6 +106,8 @@ class Card(BoxLayout):
         kw.setdefault("padding", dp(12))
         kw.setdefault("spacing", dp(8))
         super().__init__(**kw)
+        if line is None and sum(C.card[:3]) < 0.8:      # dark theme: thin gold edge
+            line = (0.86, 0.66, 0.26)
         round_bg(self, color or C.card, radius, shadow, line)
 
 

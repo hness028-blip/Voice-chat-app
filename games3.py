@@ -203,19 +203,33 @@ def fruit_wheel():
 
 # =================================================================== Bounty Ball
 BB_MULT = [2, 5, 8, 18, 66, 50, 100, 88]       # team_0 ... team_7
+GREEDY = ["gift_cake", "gift_heart", "gift_rose", "gift_star", "gift_diamond", "gift_crown",
+          "gift_car", "gift_rocket"]
+GREEDY_MULT = [5, 5, 5, 10, 15, 25, 35, 45]
 
 
 def bounty_ball():
+    _ring_game("Bounty Ball", "bg_stadium.jpg", ["team_%d" % i for i in range(8)], BB_MULT,
+               (0.95, 0.6, 0.1), (0.12, 0.42, 0.2), (0.10, 0.35, 0.16, 0.9))
+
+
+def greedy():
+    _ring_game("Greedy", "bg_palace.jpg", GREEDY, GREEDY_MULT,
+               (0.98, 0.72, 0.2), (0.42, 0.12, 0.55), (0.30, 0.08, 0.42, 0.92))
+
+
+def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
+    BB_MULT = mults
     s = M.app().store
-    mv, root = _panel("bg_stadium.jpg", 0.82)
-    refresh = _top_bar(root, "Bounty Ball", mv)
+    mv, root = _panel(bg, 0.82)
+    refresh = _top_bar(root, title, mv)
     st = {"chip": 500, "bets": [0] * 8, "hist": []}
     ring = FloatLayout(size_hint=(1, 0.58), pos_hint={"x": 0, "top": 0.91})
     root.add_widget(ring)
     with ring.canvas.before:
-        Color(0.95, 0.6, 0.1, 1)
+        Color(*rim_col, 1)
         rim = Ellipse()
-        Color(0.12, 0.42, 0.2, 1)
+        Color(*pitch_col, 1)
         pitch = Ellipse()
     lights, cells = [], []
     for i in range(8):
@@ -229,8 +243,8 @@ def bounty_ball():
         lights.append(lt)
     grid = GridLayout(cols=2, spacing=dp(4), size_hint=(None, None))
     for i, mult in enumerate(BB_MULT):
-        c = Tile(A + "team_%d.png" % i, "[b]x%d[/b]" % mult, "0", img=dp(34), size=16,
-                 color=(0.10, 0.35, 0.16, 0.9), orientation="horizontal")
+        c = Tile(A + icons[i] + ".png", "[b]x%d[/b]" % mult, "0", img=dp(34), size=16,
+                 color=cell_col, orientation="horizontal")
         c.label.color = (1, 0.9, 0.5, 1)
         c.sub.color = (1, 1, 1, 0.9)
         c.bind(on_release=lambda *a, i=i: bet(i))
@@ -297,7 +311,7 @@ def bounty_ball():
             for j, lt in enumerate(lights):
                 lt._c.rgba = (1, 1, 0.6, 1 if j == k else 0.25)
             for j, c in enumerate(cells):
-                c.set_color((0.95, 0.75, 0.2, 0.95) if j == k else (0.10, 0.35, 0.16, 0.9))
+                c.set_color((0.95, 0.75, 0.2, 0.95) if j == k else cell_col)
             cnt["n"] += 1
             if cnt["n"] > steps:
                 win = st["bets"][k] * BB_MULT[k]
@@ -308,7 +322,7 @@ def bounty_ball():
                     status.text = "x%d jeeta" % BB_MULT[k]
                 if total:
                     s.task("game")
-                hist.add_widget(Image(source=A + "team_%d.png" % k, size_hint_x=None,
+                hist.add_widget(Image(source=A + icons[k] + ".png", size_hint_x=None,
                                       width=dp(30)), index=0)
                 while len(hist.children) > 10:
                     hist.remove_widget(hist.children[-1])
