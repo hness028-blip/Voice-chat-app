@@ -120,8 +120,18 @@ class Seat(BoxLayout):
         self.frame.center = (cx, cy)
         self.emo.center = (cx + dp(18), cy + dp(14))
 
+    # A seat changes only on a real tap that started AND ended on this seat
+    # (scrolling the room or a touch that slides from elsewhere does nothing).
+    def on_touch_down(self, t):
+        if self.collide_point(*t.pos):
+            t.ud["seat_down"] = (self, t.pos)
+        return super().on_touch_down(t)
+
     def on_touch_up(self, t):
-        if self.collide_point(*t.pos) and t.grab_current is None:
+        start = t.ud.get("seat_down")
+        if start and start[0] is self and self.collide_point(*t.pos) and \
+                abs(t.pos[0] - start[1][0]) < dp(12) and abs(t.pos[1] - start[1][1]) < dp(12):
+            t.ud["seat_down"] = None
             self.room.seat_tapped(self)
             return True
         return super().on_touch_up(t)
@@ -366,6 +376,13 @@ class RoomScreen(Screen):
     # ----- seats -----
     def seat_tapped(self, seat):
         s = app().store
+        if seat.user is None and self.my_seat is not None:
+            if getattr(self, "_move_to", None) is not seat:
+                self._move_to = seat
+                toast("Seat %d par jane ke liye dobara dabayen" % seat.n)
+                Clock.schedule_once(lambda dt: setattr(self, "_move_to", None), 3)
+                return
+            self._move_to = None
         if seat.user is None:
             if self.my_seat:
                 self.my_seat.set_user(None)
