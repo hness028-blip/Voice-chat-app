@@ -1957,6 +1957,12 @@ try:
 except Exception:
     VIBE_ERR = traceback.format_exc()
     traceback.print_exc()
+try:
+    import look4  # noqa: E402  (one-part emoji panel, emoji over photo, round photos, flying kiss, header)
+    look4.install(sys.modules[__name__])
+except Exception:
+    import traceback as _tb4
+    print(_tb4.format_exc())
 
 if __name__ == "__main__":
     try:
