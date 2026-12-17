@@ -28,13 +28,21 @@ SYMS = [("sym_seven", 20), ("gift_crown", 10), ("gift_diamond", 8), ("gift_star"
 
 def slot_game():
     m = _m()
-    mv, box = m.sheet("Lucky 777", 0.78)
+    mv, box = m.sheet("Lucky 777", 0.82)
     st = {"bet": 100, "busy": False}
+    from kivy.graphics import Color as _Co, Rectangle as _Re
+    with box.canvas.before:
+        _Co(1, 1, 1, 1)
+        _bg = _Re(source=A + "bg_palace.jpg")
+    box.bind(pos=lambda *a: setattr(_bg, "pos", box.pos),
+             size=lambda *a: setattr(_bg, "size", box.size))
+    box.add_widget(Image(source=A + "luck77_title.png", size_hint_y=None, height=dp(110),
+                         fit_mode="contain"))
     reels_card = Card(color=(0.20, 0.08, 0.38), orientation="horizontal", size_hint_y=None,
                       height=dp(150), spacing=dp(8), line=C.gold)
     reels = []
     for i in range(3):
-        cell = Card(color=(1, 1, 1), shadow=False, padding=dp(8))
+        cell = Card(color=(0.08, 0.03, 0.18), shadow=False, padding=dp(8), line=(1, 0.4, 0.8))
         im = Image(source=A + random.choice(SYMS)[0] + ".png", fit_mode="contain")
         cell.add_widget(im)
         reels.append(im)
