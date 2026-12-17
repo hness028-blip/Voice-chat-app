@@ -1161,7 +1161,7 @@ def room_card(nm, rid, seats, flag, cover, online, on_join):
     dot = Widget(size_hint=(None, None), size=(dp(8), dp(8)))
     with dot.canvas:
         Color(0.25, 0.95, 0.45, 1)
-        de = Ellipse()
+        de = Ellipse(size=(dp(8), dp(8)))
     dot.bind(pos=lambda w, *a: setattr(de, "pos", (w.x, w.y + dp(5))), size=lambda w, *a: setattr(de, "size", w.size))
     r2.add_widget(dot)
     r2.add_widget(Text("%d online  |  ID %s" % (online, rid), 11, (0.85, 0.85, 0.85), wrap=False))

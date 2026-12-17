@@ -960,9 +960,10 @@ class MeTab(BoxLayout):
         av.add_widget(ring)
         av.add_widget(pic)
         frm = None
-        if s.d.get("frame"):
+        fr_id = s.d.get("frame") or ("svip%d" % min(lv, 8) if lv else "")
+        if fr_id:
             pic.size = (dp(62), dp(62))
-            frm = Image(source=A + "frame_%s.png" % s.d["frame"], size_hint=(None, None),
+            frm = Image(source=A + "frame_%s.png" % fr_id, size_hint=(None, None),
                         size=(dp(112), dp(112)))
             av.add_widget(frm)
 

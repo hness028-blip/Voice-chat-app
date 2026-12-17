@@ -227,23 +227,23 @@ def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
     N = len(mults)
     st = {"chip": 500, "bets": [0] * N, "hist": [], "last": None}
     # big game title like the reference logo
-    root.add_widget(Text("[b]%s[/b]" % title, 30, (1, 0.85, 0.25), halign="center", wrap=False,
-                         size_hint=(1, None), height=dp(44), pos_hint={"x": 0, "top": 0.935},
-                         outline_width=3, outline_color=(0.10, 0.20, 0.60, 1)))
+    logo = {"BOUNTY FOOTBALL": "logo_football", "GREEDY": "logo_greedy"}.get(title.upper())
+    if logo:
+        root.add_widget(Image(source=A + logo + ".png", fit_mode="contain", size_hint=(1, None),
+                              height=dp(70), pos_hint={"x": 0, "top": 0.94}))
+    else:
+        root.add_widget(Text("[b]%s[/b]" % title, 30, (1, 0.85, 0.25), halign="center", wrap=False,
+                             size_hint=(1, None), height=dp(44), pos_hint={"x": 0, "top": 0.935},
+                             outline_width=3, outline_color=(0.10, 0.20, 0.60, 1)))
     status = Text("", 20, (1, 0.9, 0.3), halign="center", size_hint=(1, None), height=dp(32),
-                  pos_hint={"x": 0, "top": 0.885}, outline_width=2, outline_color=(0, 0, 0, 1))
+                  pos_hint={"x": 0, "top": 0.85}, outline_width=2, outline_color=(0, 0, 0, 1))
     root.add_widget(status)
     # big round board like the reference: gold rim with team logos all round,
     # green pitch, and a 2 x 4 grid of bet boxes that always fits inside the circle
-    ring = FloatLayout(size_hint=(None, None))
+    # the board takes the middle of the screen, between the title (top) and the
+    # result strip / chips (bottom), so nothing ever lies on top of it
+    ring = FloatLayout(size_hint=(1, 0.48), pos_hint={"x": 0, "top": 0.805})
     root.add_widget(ring)
-
-    def ring_box(*a):                    # placed by hand so it always sits in the middle
-        ring.size = (root.width, root.height * 0.52)
-        ring.x = root.x
-        ring.top = root.top - root.height * 0.15
-    root.bind(pos=ring_box, size=ring_box)
-    ring_box()
     with ring.canvas.before:
         Color(*rim_col, 1)
         rim = Ellipse()
