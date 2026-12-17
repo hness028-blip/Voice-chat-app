@@ -381,14 +381,14 @@ class RoomScreen(Screen):
     def open_room_games(self):
         mv, box = sheet("Games", 0.5)
         g = GridLayout(cols=3, spacing=dp(8))
-        for pic, nm, fn in (("fruit_wheel", "Fruit Wheel", games3.fruit_wheel),
-                            ("team_6", "Bounty Ball", games3.bounty_ball),
+        for pic, nm, fn in (("logo_fruit", "Fruit Wheel", games3.fruit_wheel),
+                            ("logo_bounty", "Bounty Ball", games3.bounty_ball),
                             ("game_slot", "Lucky 777", games2.slot_game),
-                            ("game_greedy", "Greedy", games3.greedy2),
-                            ("game_dragon", "Dragon Tiger", games3.dragon_tiger),
+                            ("logo_greedy", "Greedy", games3.greedy2),
+                            ("logo_dragon", "Dragon Tiger", games3.dragon_tiger),
                             ("game_wheel", "Lucky Wheel", wheel_game),
                             ("game_race", "Speed Race", race_game),
-                            ("game_football", "Penalty Kick", football_game)):
+                            ("logo_football", "Penalty Kick", football_game)):
             t = Tile(A + pic + ".png", nm, img=dp(54), size=12)
             t.bind(on_release=lambda *a, f=fn: (mv.dismiss(), f()))
             g.add_widget(t)
@@ -820,16 +820,16 @@ class GamesTab(BoxLayout):
                             C.sub, size_hint_y=None))
         g = GridLayout(cols=2, spacing=dp(12), size_hint_y=None)
         g.bind(minimum_height=g.setter("height"))
-        for pic, nm, sub, fn in (("team_6", "Bounty Ball", "x2 - x100", games3.bounty_ball),
-                                 ("fruit_wheel", "Fruit Wheel", "777 = x8", games3.fruit_wheel),
+        for pic, nm, sub, fn in (("logo_bounty", "Bounty Ball", "x2 - x100", games3.bounty_ball),
+                                 ("logo_fruit", "Fruit Wheel", "777 = x8", games3.fruit_wheel),
                                  ("game_wheel", "Lucky Wheel", "x1.5 - x5", wheel_game),
-                                 ("game_football", "Penalty Kick", "Goal = x2", football_game),
+                                 ("logo_football", "Penalty Kick", "Goal = x2", football_game),
                                  ("game_race", "Speed Race", "Win = x3", race_game),
                                  ("game_fruit", "Fruit Pick", "Star = x2.5", fruit_game),
                                  ("game_slot", "Lucky 777", "Jackpot x20", games2.slot_game),
-                                 ("game_dragon", "Dragon Tiger", "x2 / Tie x8",
+                                 ("logo_dragon", "Dragon Tiger", "x2 / Tie x8",
                                   games3.dragon_tiger),
-                                 ("game_greedy", "Greedy", "x3 - x50", games3.greedy2),
+                                 ("logo_greedy", "Greedy", "x3 - x50", games3.greedy2),
                                  ):
             tl = Tile(A + pic + ".png", nm, sub, img=dp(118), size=15, size_hint_y=None,
                       height=dp(170), plain=True)
@@ -1151,6 +1151,11 @@ def build_custom(col):
             t.image.fit_mode = fit
 
             def pick(*a, val=val):
+                if key == "seat_skin" and str(val).startswith("svip"):
+                    need = int(str(val)[4:] or 1)
+                    if s.svip() < need:
+                        toast("This mic style unlocks at SVIP%d" % need, C.red)
+                        return
                 s.d[key] = val
                 s.save()
                 if key == "wallpaper":
@@ -1168,6 +1173,7 @@ def build_custom(col):
              for w in room_ui.WALLPAPERS]
     section("Room background", "wallpaper", walls, 3, dp(150), "cover")
     skins = [(k, k.title(), A + "seatskin_%s.png" % k) for k in ("gold", "ice", "ruby", "emerald", "purple")]
+    skins += [("svip%d" % n, "SVIP%d" % n, A + "seatskin_svip%d.png" % n) for n in range(1, 9)]
     section("Seat style", "seat_skin", skins, 5, dp(86), "contain")
     avs = [("avatar.png", "Default", A + "avatar.png")] + \
           [("av_%d.png" % i, "Pic %d" % i, A + "av_%d.png" % i) for i in range(1, 9)]
@@ -1968,6 +1974,11 @@ games3.M = sys.modules[__name__]
 room_ui.M = sys.modules[__name__]
 import look2  # noqa: E402  (room, gifts, CP, profile, room info, SVIP like the reference)
 look2.install(sys.modules[__name__])
+try:
+    import look3  # noqa: E402  (SVIP entry show + chat bubbles)
+    look3.install(sys.modules[__name__])
+except Exception:
+    traceback.print_exc()
 
 if __name__ == "__main__":
     try:

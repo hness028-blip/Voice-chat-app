@@ -554,7 +554,7 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     if sv_lv:
         emb = FloatLayout(size_hint=(None, None), size=(dp(110), dp(110)),
                           pos_hint={"right": 1.0, "y": -0.05})
-        emb.add_widget(Image(source=A + "svip%d.png" % min(sv_lv, 7), size_hint=(1, 1),
+        emb.add_widget(Image(source=A + "svip%d.png" % min(sv_lv, 8), size_hint=(1, 1),
                              pos_hint={"x": 0, "y": 0}))
         emb.add_widget(pill("SVIP%d" % sv_lv, (0.80, 0.10, 0.15), text_color=GOLD))
         cover.add_widget(emb)
@@ -631,9 +631,14 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
         plates.append(("Room Owner", (0.60, 0.08, 0.10)))
     if not plates:
         plates.append(("Newcomer", (0.20, 0.35, 0.40)))
+    nr.height = dp(44)
     for t_, c_ in plates:
-        p_ = pill(t_, c_, size=14, text_color=GOLD)
-        p_.height = dp(28)
+        if t_ in ("Family Leader", "Family Member"):
+            p_ = Image(source=A + ("nameplate_leader.png" if t_ == "Family Leader" else "nameplate_member.png"),
+                       size_hint_x=None, width=dp(140))
+        else:
+            p_ = pill(t_, c_, size=14, text_color=GOLD)
+            p_.height = dp(28)
         nr.add_widget(p_)
     nr.add_widget(Widget())
     npc.add_widget(nr)
@@ -643,15 +648,19 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     bdc = section_card("Badges")
     bg_ = GridLayout(cols=5, spacing=dp(8), size_hint_y=None, height=dp(130))
     have = sv_lv
-    for k in range(1, 8):
+    bg_.cols = 4
+    bg_.height = dp(250)
+    for k in range(1, 9):
         im = Image(source=A + "svip%d.png" % k)
         im.opacity = 1 if k <= have else 0.25
         bg_.add_widget(im)
-    for pic in ("gift_crown", "gift_diamond", "gift_star"):
+    lvl = level_of(exp)
+    for pic, need in (("badge_mic", 1), ("badge_flame", 3), ("badge_diamond", 5), ("badge_shield", 8),
+                      ("badge_wealth", 12), ("badge_crown", 20)):
         im = Image(source=A + pic + ".png")
-        im.opacity = 1 if level_of(exp) >= 5 else 0.25
+        im.opacity = 1 if lvl >= need or (me and str(s["uid"]) == "143") else 0.25
         bg_.add_widget(im)
-    bdc.height = dp(180)
+    bdc.height = dp(300)
     bdc.add_widget(bg_)
     col.add_widget(bdc)
 
@@ -1029,11 +1038,11 @@ def open_svip_page(start=None):
         stage.add_widget(pod)
         stage.add_widget(Image(source=A + s.d.get("avatar", "avatar.png"), size_hint=(None, None),
                                size=(dp(110), dp(110)), pos_hint={"center_x": 0.5, "center_y": 0.6}))
-        frame = ["silver", "emerald", "ocean", "gold", "fire", "royal", "gold", "royal"][k - 1]
+        frame = "svip%d" % k
         stage.add_widget(Image(source=A + "frame_%s.png" % frame, size_hint=(None, None),
                                size=(dp(170), dp(170)), pos_hint={"center_x": 0.5, "center_y": 0.6}))
-        stage.add_widget(Image(source=A + "svip%d.png" % min(k, 7), size_hint=(None, None),
-                               size=(dp(56), dp(56)), pos_hint={"center_x": 0.5, "center_y": 0.26}))
+        stage.add_widget(Image(source=A + "svip%d.png" % k, size_hint=(None, None),
+                               size=(dp(120), dp(56)), pos_hint={"center_x": 0.5, "center_y": 0.26}))
         stage.add_widget(Text("[b]%s[/b]" % s["name"], 26, SVIP_NAMECOL[k], halign="center",
                               wrap=False, size_hint=(1, None), height=dp(36),
                               pos_hint={"x": 0, "y": 0.1}, outline_width=2,
@@ -1042,8 +1051,9 @@ def open_svip_page(start=None):
         col.add_widget(Text("[b]~  SVIP Privileges  ~[/b]", 20, GOLD, halign="center",
                             size_hint_y=None, height=dp(30)))
         g = GridLayout(cols=3, spacing=dp(8), size_hint_y=None, height=dp(250))
-        pics = {"Color name": None, "Frame": "frame_" + frame, "Entry effect": "gift_car",
-                "Exclusive page": "banner_1", "Bubble": "ic_chat", "Mic Wave": "ring_wave"}
+        pics = {"Color name": None, "Frame": "frame_" + frame, "Entry effect": "entry_svip%d" % k,
+                "Exclusive page": "vehicle_%d" % min(k, 6), "Bubble": "bubble_svip%d" % k,
+                "Mic Wave": "seatskin_svip%d" % k}
         for nm in SVIP_TOP:
             c = BoxLayout(orientation="vertical", padding=dp(6), spacing=dp(4))
             round_bg(c, (th[0] * 0.8 + 0.08, th[1] * 0.8 + 0.06, th[2] * 0.8 + 0.04), dp(12),
@@ -1112,7 +1122,7 @@ def _install_more(main):
 
 
 # ------------------------------------------------------------------ home (Rooms tab + bars)
-ROOM_COVERS = ["bg_palace.jpg", "room_moon.jpg", "bg_galaxy.jpg", "bg_sunset.jpg", "bg_aurora.jpg",
+ROOM_COVERS = ["bg_stage.jpg", "room_moon2.jpg", "bg_space.jpg", "bg_palace.jpg", "room_moon.jpg", "bg_galaxy.jpg", "bg_sunset.jpg", "bg_aurora.jpg",
                "bg_city.jpg", "bg_forest.jpg", "bg_dragon.jpg"]
 DEMO_ROOMS = [("Chill Vibes", 15, "PK"), ("Shayari Night", 20, "PK"), ("Music Lounge", 15, "IN"),
               ("Dosti Corner", 20, "PK"), ("Cricket Talk", 15, "PK"), ("Late Night Talk", 15, "AE"),

@@ -30,6 +30,12 @@ GIFTS = [
     ("crown", "Crown", 2999, "gift_crown"),
     ("car", "Sports Car", 9999, "gift_car"),
     ("rocket", "Rocket", 29999, "gift_rocket"),
+    ("kiss", "Kiss Box", 99, "gift_kiss"),
+    ("kitten", "Kittens", 299, "gift_kitten"),
+    ("dolphin", "Dolphin Fountain", 1999, "gift_dolphin"),
+    ("lion", "Fire Lion", 4999, "gift_lion"),
+    ("castle", "Castle Box", 13140, "gift_slide"),
+    ("tree", "Money Tree", 52000, "gift_tree"),
 ]
 
 LUCKY_GIFTS = [
@@ -46,7 +52,7 @@ FRAMES = [
     ("ocean", "Ocean Wings", 100000, 4),
     ("fire", "Fire", 200000, 5),
     ("royal", "Royal Crown", 300000, 6),
-]
+] + [("svip%d" % n, "SVIP%d Frame" % n, 0, n) for n in range(1, 9)]   # free for that SVIP level
 
 # Animated (GIF) gifts - only SVIP6 and up can send them
 GIF_SVIP = 6
@@ -57,7 +63,9 @@ GIF_GIFTS = [
 ]
 GIF_FRAMES = 16
 
-EMOJIS = ["smile", "laugh", "love", "wink", "cool", "wow", "kiss", "star", "sad", "oops"]
+STICKERS = ["bear_cool", "bear_laugh", "bear_love", "bear_party", "bear_wave", "bear_shy",
+            "bear_cry", "bear_angry"]
+EMOJIS = STICKERS + ["smile", "laugh", "love", "wink", "cool", "wow", "kiss", "star", "sad", "oops"]
 
 PACKS = [  # Pakistani rupees -> coins (1,000 Rs = 50,000 coins)
     (200, 10000), (500, 25000), (1000, 50000), (2500, 125000), (5000, 250000), (10000, 500000),

@@ -23,8 +23,8 @@ from ui import Btn, C, SpinImage, Text, Tile, fmt, rgba, round_bg
 
 A = "assets/"
 M = None             # main.py puts itself here
-CHIPS = [(500, "chip_500"), (2500, "chip_2_5K"), (5000, "chip_5K"), (25000, "chip_25K"),
-         (50000, "chip_50K")]
+CHIPS = [(20, "chip_20"), (100, "chip_100"), (500, "chip_500"), (1000, "chip_1K"),
+         (5000, "chip_5K")]
 BET_SECONDS = 12
 
 
@@ -77,7 +77,7 @@ def _chip_row(root, st, y):
         st["chip"] = v
         for im, val in imgs:
             im.set_color((1, 0.85, 0.3, 0.55) if val == v else (0, 0, 0, 0))
-    pick(st.get("chip", 500))
+    pick(st.get("chip", 100))
     root.add_widget(row)
 
 
