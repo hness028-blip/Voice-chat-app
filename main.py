@@ -6,6 +6,7 @@ import traceback
 
 import games2
 import games3
+import room_ui
 import voice
 
 from kivy.animation import Animation
@@ -168,7 +169,7 @@ class Seat(BoxLayout):
         self.heart.text = "[color=ffd36b]<3[/color] %s" % fmt(self.hearts)
 
     def show_emoji(self, e):
-        self.emo.source = A + "emo_%s.png" % e
+        self.emo.source = e if e.endswith(".png") else A + "emo_%s.png" % e
         Animation.cancel_all(self.emo)
         self.emo.opacity = 1
         self.emo.size = (dp(10), dp(10))
@@ -288,7 +289,8 @@ class RoomScreen(Screen):
         free = list(range(1, self.nseats))
         random.shuffle(free)
         if not self.real_voice():              # no real voice here: show demo people
-            for (nm, lv), i in zip(BOTS, free):
+            bl = room_ui.black(self)
+            for (nm, lv), i in zip([x for x in BOTS if x[0] not in bl], free):
                 self.seats[i].set_user(nm, lv)
 
         chat_card = Card(color=C.soft, shadow=False, padding=dp(10))
@@ -300,19 +302,9 @@ class RoomScreen(Screen):
         if s.svip() >= 2:
             self.say_sys("SVIP%d %s room mein aaye!" % (s.svip(), s["name"]))
 
-        bar = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(6))
-        self.inp = TextInput(hint_text="Kuch likhein...", multiline=False, font_size=dp(15),
-                             background_color=rgba(C.soft), foreground_color=rgba(C.text),
-                             padding=(dp(12), dp(14)), cursor_color=rgba(C.main))
-        self.inp.bind(on_text_validate=lambda *a: self.send_text())
-        bar.add_widget(self.inp)
-        for label, fn, col in (("Emoji", self.open_emojis, C.two),
-                               ("Games", self.open_room_games, (0.2, 0.6, 0.35)),
-                               ("Gift", self.open_gifts, C.main)):
-            bt = Btn(label, col, size=13, size_hint=(None, None), width=dp(66), height=dp(48))
-            bt.bind(on_release=lambda *a, f=fn: f())
-            bar.add_widget(bt)
-        b.add_widget(bar)
+        b.add_widget(room_ui.bottom_bar(self))
+        room_ui.apply_wallpaper(self)
+        room_ui.paint_locks(self)
         Clock.unschedule(self.bot_tick)
         Clock.schedule_interval(self.bot_tick, 6)
         Clock.unschedule(self.voice_tick)
@@ -390,31 +382,34 @@ class RoomScreen(Screen):
 
     # ----- seats -----
     def seat_tapped(self, seat):
+        room_ui.seat_menu(self, seat)
+
+    def take_seat(self, seat):
         s = app().store
-        if seat.user is None and self.my_seat is not None:
-            if getattr(self, "_move_to", None) is not seat:
-                self._move_to = seat
-                toast("Seat %d par jane ke liye dobara dabayen" % seat.n)
-                Clock.schedule_once(lambda dt: setattr(self, "_move_to", None), 3)
-                return
-            self._move_to = None
-        if seat.user is None:
-            if self.my_seat:
-                self.my_seat.set_user(None)
-            seat.set_user(s["name"], s.svip(), me=True)
-            self.my_seat = seat
-            s.task("mic")
-            if self.real_voice():
-                self.voice.sit(seat.n)
-            self.say_sys("%s seat %d par aa gaye (mic)" % (s["name"], seat.n))
-        elif seat is self.my_seat:
-            seat.set_user(None)
-            self.my_seat = None
-            if self.real_voice():
-                self.voice.sit(0)
-            self.say_sys("%s mic se utar gaye" % s["name"])
-        else:
-            self.open_profile(seat)
+        if seat.user is not None:
+            return
+        if self.my_seat:
+            self.my_seat.set_user(None)
+        seat.set_user(s["name"], s.svip(), me=True)
+        self.my_seat = seat
+        self.muted = False
+        s.task("mic")
+        if self.real_voice():
+            self.voice.sit(seat.n)
+        self.say_sys("%s seat %d par aa gaye (mic)" % (s["name"], seat.n))
+        room_ui.paint_locks(self)
+        room_ui.refresh_mic(self)
+
+    def leave_mic(self):
+        if self.my_seat is None:
+            return
+        self.my_seat.set_user(None)
+        self.my_seat = None
+        if self.real_voice():
+            self.voice.sit(0)
+        self.say_sys("%s mic se utar gaye" % app().store["name"])
+        room_ui.paint_locks(self)
+        room_ui.refresh_mic(self)
 
     def open_profile(self, seat):
         mv, box = sheet(seat.user, 0.42)
@@ -430,6 +425,9 @@ class RoomScreen(Screen):
             k = Btn("Mic se utaro (sirf owner)", C.two)
             k.bind(on_release=lambda *a: (mv.dismiss(), self.remove_from_mic(seat)))
             box.add_widget(k)
+            bl = Btn("Blacklist karo (sirf owner)", C.red)
+            bl.bind(on_release=lambda *a: (mv.dismiss(), room_ui.add_black(self, seat)))
+            box.add_widget(bl)
         r = Btn("Complaint / Report", C.red)
         r.bind(on_release=lambda *a: (mv.dismiss(), self.report_user(seat)))
         box.add_widget(r)
@@ -1834,6 +1832,7 @@ class ShowErrors(ExceptionHandler):
 ExceptionManager.add_handler(ShowErrors())
 games2.M = sys.modules[__name__]
 games3.M = sys.modules[__name__]
+room_ui.M = sys.modules[__name__]
 
 if __name__ == "__main__":
     try:

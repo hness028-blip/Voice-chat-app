@@ -114,6 +114,20 @@ class RoomVoice:
             out.append((u // 100, u % 100, int(v)))
         return out
 
+    def mute(self, m):
+        if self.available():
+            try:
+                Voice.mute(bool(m))
+            except Exception:
+                pass
+
+    def speaker(self, on):
+        if self.available():
+            try:
+                Voice.speaker(bool(on))
+            except Exception:
+                pass
+
     def my_volume(self):
         try:
             return int(Voice.myVolume())

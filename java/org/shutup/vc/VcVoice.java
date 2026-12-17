@@ -96,6 +96,11 @@ public class VcVoice {
         if (engine != null) engine.muteLocalAudioStream(m);
     }
 
+    /** on=false: hear nobody in the room. */
+    public static void speaker(boolean on) {
+        if (engine != null) engine.muteAllRemoteAudioStreams(!on);
+    }
+
     public static boolean isJoined() { return joined; }
     public static String lastError() { return err; }
     public static int myVolume() { return myVol; }
