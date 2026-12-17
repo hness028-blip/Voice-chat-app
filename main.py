@@ -18,8 +18,8 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
-from data import (EMOJIS, FAMILY_REWARDS, GIFTS, LUCKY_GIFTS, PACKS, SVIP_NEED,
-                  SVIP_PERKS, TASKS, Store)
+from data import (EMOJIS, FAMILY_REWARDS, FRAMES, GIF_FRAMES, GIF_GIFTS, GIF_SVIP, GIFTS,
+                  LUCKY_GIFTS, PACKS, SVIP_NEED, SVIP_PERKS, TASKS, Store)
 from ui import (THEMES, Bar, Btn, C, Card, Dot, SpinImage, Text, Tile, fmt, hexc,
                 rgba, round_bg)
 
@@ -95,7 +95,9 @@ class Seat(BoxLayout):
         self.pic = Image(source=A + "seat.png", size_hint=(None, None), size=(dp(44), dp(44)))
         self.emo = Image(source=A + "emo_smile.png", size_hint=(None, None),
                          size=(dp(42), dp(42)), opacity=0)
-        for w in (self.ring, self.pic, self.emo):
+        self.frame = Image(source=A + "frame_silver.png", size_hint=(None, None),
+                           size=(dp(86), dp(86)), opacity=0)
+        for w in (self.ring, self.pic, self.frame, self.emo):
             self.holder.add_widget(w)
         self.holder.bind(pos=self._place, size=self._place)
         self.add_widget(self.holder)
@@ -110,6 +112,7 @@ class Seat(BoxLayout):
         cx, cy = self.holder.center
         self.ring.center = (cx, cy)
         self.pic.center = (cx, cy)
+        self.frame.center = (cx, cy)
         self.emo.center = (cx + dp(18), cy + dp(14))
 
     def on_touch_up(self, t):
@@ -125,11 +128,19 @@ class Seat(BoxLayout):
             self.pic.size = (dp(44), dp(44))
             self.ring._c.rgba = rgba(C.soft)
             self.name.text = str(self.n)
+            self.frame.opacity = 0
         else:
             self.pic.source = A + "avatar.png"
             self.pic.size = (dp(54), dp(54))
             self.ring._c.rgba = rgba(C.gold if svip >= 1 else (C.main if me else C.two))
             self.name.text = ("[b]%s[/b]" % user) if me else user
+            fr = app().store.d.get("frame", "") if me else ""
+            if fr:
+                self.frame.source = A + "frame_%s.png" % fr
+                self.frame.opacity = 1
+                self.pic.size = (dp(46), dp(46))
+            else:
+                self.frame.opacity = 0
         self._place()
 
     def add_hearts(self, n):
@@ -390,19 +401,36 @@ class RoomScreen(Screen):
         tabs = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
         t1 = Btn("Gifts", C.main, size=14, height=dp(38))
         t2 = Btn("Lucky", C.soft, C.text, 14, height=dp(38))
+        t3 = Btn("GIF (SVIP%d)" % GIF_SVIP, C.soft, C.text, 13, height=dp(38))
         tabs.add_widget(t1)
         tabs.add_widget(t2)
+        tabs.add_widget(t3)
         box.add_widget(tabs)
         grid = GridLayout(cols=4, spacing=dp(8))
         box.add_widget(scroll(grid))
 
         def fill(lucky):
-            state["lucky"] = lucky
-            t1.set_color(C.soft if lucky else C.main)
-            t1.color = rgba(C.text if lucky else C.white)
-            t2.set_color(C.main if lucky else C.soft)
-            t2.color = rgba(C.white if lucky else C.text)
+            if lucky == "gif":
+                state["lucky"], state["gif"] = False, True
+            else:
+                state["lucky"], state["gif"] = lucky, False
+            for b, on in ((t1, lucky is False), (t2, lucky is True), (t3, lucky == "gif")):
+                b.set_color(C.main if on else C.soft)
+                b.color = rgba(C.white if on else C.text)
             grid.clear_widgets()
+            if lucky == "gif":
+                if s.svip() < GIF_SVIP:
+                    grid.add_widget(Text("Ye animated gifts sirf SVIP%d aur us se upar wale "
+                                         "bhej sakte hain." % GIF_SVIP, 13, C.sub,
+                                         halign="center", size_hint_y=None, height=dp(60)))
+                for gid, gname, price, pic in GIF_GIFTS:
+                    tl = Tile(A + pic + ".png", gname, fmt(price) + " coins", img=dp(52),
+                              size=12, size_hint_y=None, height=dp(112), color=C.bg)
+                    if s.svip() < GIF_SVIP:
+                        tl.image.opacity = 0.4
+                    tl.bind(on_release=lambda *a, g=(gid, gname, price, pic): send(g))
+                    grid.add_widget(tl)
+                return
             for gid, gname, price, pic in (LUCKY_GIFTS if lucky else GIFTS):
                 tl = Tile(A + pic + ".png", gname, fmt(price) + " coins", img=dp(52),
                           size=12, size_hint_y=None, height=dp(112), color=C.bg)
@@ -410,6 +438,7 @@ class RoomScreen(Screen):
                 grid.add_widget(tl)
         t1.bind(on_release=lambda *a: fill(False))
         t2.bind(on_release=lambda *a: fill(True))
+        t3.bind(on_release=lambda *a: fill("gif"))
 
         foot = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
         self.coin_lbl = Text("Coins: [b]%s[/b]" % fmt(s["coins"]), 14)
@@ -435,6 +464,11 @@ class RoomScreen(Screen):
         def send(g):
             gid, gname, price, pic = g
             n = state["count"]
+            if state.get("gif"):
+                if s.svip() < GIF_SVIP:
+                    toast("GIF gifts SVIP%d se khulte hain" % GIF_SVIP, C.red)
+                    return
+                n = 1
             total = price * n
             if not s.spend(total):
                 toast("Coins kam hain - Wallet se lein", C.red)
@@ -461,10 +495,35 @@ class RoomScreen(Screen):
             self.coin_lbl.text = "Coins: [b]%s[/b]" % fmt(s["coins"])
             app().refresh()
             mv.dismiss()
-            self.play_gift(pic, n, price, won)
+            if state.get("gif"):
+                self.play_gif(gid)
+            else:
+                self.play_gift(pic, n, price, won)
 
         fill(False)
         mv.open()
+
+    def play_gif(self, gid, loops=3):
+        """Animated (GIF) gift: plays its pictures one after another, big in the middle."""
+        W, H = Window.size
+        sz = min(W, H) * 0.9
+        img = Image(source=A + "gif_%s_00.png" % gid, size_hint=(None, None), size=(sz, sz),
+                    fit_mode="contain", opacity=0)
+        img.center = (W / 2, H * 0.55)
+        self.fx.add_widget(img)
+        Animation(opacity=1, d=0.25).start(img)
+        st = {"f": 0}
+        total = GIF_FRAMES * loops
+
+        def step(dt):
+            st["f"] += 1
+            if st["f"] >= total:
+                a = Animation(opacity=0, d=0.4)
+                a.bind(on_complete=lambda *x: self.fx.remove_widget(img))
+                a.start(img)
+                return False
+            img.source = A + "gif_%s_%02d.png" % (gid, st["f"] % GIF_FRAMES)
+        Clock.schedule_interval(step, 1 / 12.0)
 
     def play_gift(self, pic, n, price, won):
         """Gift effect: pops out with a bounce, turns a little, sparkles, floats away."""
@@ -710,10 +769,18 @@ class MeTab(BoxLayout):
         pic = Image(source=A + "avatar.png", size_hint=(None, None), size=(dp(76), dp(76)))
         av.add_widget(ring)
         av.add_widget(pic)
+        frm = None
+        if s.d.get("frame"):
+            pic.size = (dp(62), dp(62))
+            frm = Image(source=A + "frame_%s.png" % s.d["frame"], size_hint=(None, None),
+                        size=(dp(112), dp(112)))
+            av.add_widget(frm)
 
         def place(*a):
             ring.center = av.center
             pic.center = av.center
+            if frm is not None:
+                frm.center = av.center
         av.bind(pos=place, size=place)
         top.add_widget(av)
         info = BoxLayout(orientation="vertical")
@@ -739,8 +806,9 @@ class MeTab(BoxLayout):
         vip.add_widget(go)
         col.add_widget(vip)
 
-        g = GridLayout(cols=4, spacing=dp(8), size_hint_y=None, height=dp(104))
+        g = GridLayout(cols=5, spacing=dp(6), size_hint_y=None, height=dp(104))
         for pic_, nm, scr in (("coin", "Wallet", "wallet"), ("svip1", "SVIP", "svip"),
+                              ("frame_gold", "Frames", "frames"),
                               ("family", "Family", "family"), ("gift_star", "Tasks", "tasks")):
             tl = Tile(A + pic_ + ".png", nm, img=dp(46), size=12)
             tl.bind(on_release=lambda *a, scr=scr: app().open_named(scr))
@@ -843,6 +911,52 @@ def build_svip(col):
                           halign="center", size_hint_y=None, height=dp(14)))
         g.add_widget(c)
     col.add_widget(g)
+
+
+def build_frames(col):
+    s = app().store
+    lv = s.svip()
+    col.add_widget(Text("Frame khareedein aur lagayein. Mic par aapki photo ke gird nazar aayega.",
+                        13, C.sub, size_hint_y=None))
+    g = GridLayout(cols=2, spacing=dp(10), size_hint_y=None)
+    g.bind(minimum_height=g.setter("height"))
+    for fid, name, price, need in FRAMES:
+        owned = fid in s.d.get("frames_owned", [])
+        on = s.d.get("frame") == fid
+        locked = lv < need
+        if on:
+            sub = "Laga hua hai"
+        elif owned:
+            sub = "Lagayein"
+        elif locked:
+            sub = "SVIP%d chahiye" % need
+        else:
+            sub = "%s coins" % fmt(price)
+        tl = Tile(A + "frame_%s.png" % fid, name, sub, img=dp(96), size=14,
+                  size_hint_y=None, height=dp(170), color=C.soft if on else C.card)
+        if locked and not owned:
+            tl.image.opacity = 0.45
+        tl.bind(on_release=lambda *a, f=(fid, name, price, need): frame_tap(f))
+        g.add_widget(tl)
+    col.add_widget(g)
+
+    def frame_tap(f):
+        fid, name, price, need = f
+        owned = list(s.d.get("frames_owned", []))
+        if fid in owned:
+            s["frame"] = "" if s.d.get("frame") == fid else fid
+            toast("Frame utaar diya" if not s["frame"] else "%s frame lag gaya!" % name, C.mint)
+        elif s.svip() < need:
+            toast("Ye frame SVIP%d se khulta hai" % need, C.red)
+            return
+        elif not s.spend(price):
+            toast("Coins kam hain - Wallet se lein", C.red)
+            return
+        else:
+            s["frames_owned"] = owned + [fid]
+            s["frame"] = fid
+            toast("%s frame khareed liya aur lag gaya!" % name, C.mint)
+        app().open_named("frames")
 
 
 def build_wallet(col):
@@ -1291,7 +1405,7 @@ class VoiceChatApp(App):
             self.go("home")
             return
         builders = {"svip": ("SVIP", build_svip), "wallet": ("Wallet", build_wallet),
-                    "tasks": ("Daily Tasks", build_tasks)}
+                    "tasks": ("Daily Tasks", build_tasks), "frames": ("Frames", build_frames)}
         title, fn = builders[which]
         if self.sm.has_screen(which):
             self.sm.remove_widget(self.sm.get_screen(which))

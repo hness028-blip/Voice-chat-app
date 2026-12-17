@@ -38,6 +38,25 @@ LUCKY_GIFTS = [
     ("lstar", "Lucky Star", 500, "gift_star"),
 ]
 
+# Avatar frames: id, name, price in coins, SVIP level needed (0 = anyone)
+FRAMES = [
+    ("silver", "Silver", 5000, 0),
+    ("gold", "Gold", 20000, 0),
+    ("emerald", "Emerald", 50000, 2),
+    ("ocean", "Ocean Wings", 100000, 4),
+    ("fire", "Fire", 200000, 5),
+    ("royal", "Royal Crown", 300000, 6),
+]
+
+# Animated (GIF) gifts - only SVIP6 and up can send them
+GIF_SVIP = 6
+GIF_GIFTS = [
+    ("fireworks", "Fireworks", 50000, "gifticon_fireworks"),
+    ("starshower", "Star Shower", 99999, "gifticon_starshower"),
+    ("crown", "Royal Crown", 199999, "gifticon_crown"),
+]
+GIF_FRAMES = 16
+
 EMOJIS = ["smile", "laugh", "love", "wink", "cool", "wow", "kiss", "star", "sad", "oops"]
 
 PACKS = [  # Pakistani rupees -> coins (1,000 Rs = 50,000 coins)
@@ -69,6 +88,7 @@ class Store:
             "family": "", "family_exp": 0, "family_claimed": [],
             "checkin": "", "tasks_day": "", "tasks_done": [], "tasks_claimed": [],
             "seats": 15, "theme": "Ocean", "room_name": "ShutUp Room",
+            "frames_owned": [], "frame": "",
         }
         self.admin = dict(DEFAULT_ADMIN)
         try:
