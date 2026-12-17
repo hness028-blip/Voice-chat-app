@@ -120,6 +120,21 @@ def run_all(dt):
     for tab in ("Rooms", "Games", "Chat", "Family", "Me", "Rooms"):
         seq.append(("tab " + tab, lambda t=tab: a.home.show(t), 0.8))
         seq.append(("shot tab " + tab, lambda t=tab: shot("tab_" + t), 0.2))
+    for nm, fn in (("edit profile", lambda: main.social.edit_profile()),
+                   ("search user", lambda: main.social.search_user("123456")),
+                   ("user profile", lambda: main.social.user_profile("123456", "Test")),
+                   ("my people", lambda: main.social.my_profile_lists("friends")),
+                   ("rewards daily", lambda: main.rewards.open_page("daily")),
+                   ("rewards missions", lambda: main.rewards.open_page("missions")),
+                   ("rewards badges", lambda: main.rewards.open_page("badges")),
+                   ("leaderboard", lambda: main.rewards.open_page("leaderboard", "XP")),
+                   ("reward history", lambda: main.rewards.open_page("history")),
+                   ("events", lambda: __import__("home_vibe").open_events()),
+                   ("notifications", lambda: __import__("vibe").open_notifications())):
+        seq.append((nm, fn, 1.0))
+        seq.append(("shot " + nm, lambda nm=nm: shot(nm.replace(" ", "_")), 0.2))
+        seq.append(("press " + nm, lambda: [press_all(m, skip=("Choose from gallery",)) for m in modals()], 1.5))
+        seq.append(("close " + nm, close_modals, 0.5))
     seq.append(("chat thread", lambda: main.chat_tab.open_thread("123456", "Test"), 0.8))
     seq.append(("shot chat thread", lambda: shot("chat_thread"), 0.2))
     seq.append(("close chat", close_modals, 0.5))

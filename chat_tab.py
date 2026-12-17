@@ -55,13 +55,21 @@ def pull(on_done=None):
     def done(r, e):
         n = 0
         if not e and isinstance(r, list):
-            for m in r:
+            seen = s.d.setdefault("dm_seen", [])
+            seen_set = set(seen)
+            for m in reversed(r):                # server sends newest first, and sends
+                key = "%s:%s" % (m.get("from"), m.get("time") or m.get("t"))   # old ones again
+                if key in seen_set:
+                    continue
+                seen.append(key)
+                seen_set.add(key)
                 try:
                     _add(s, m.get("from"), m.get("from_name"), m.get("text", ""), False,
-                         m.get("t") or m.get("time"))
+                         (m.get("t") or m.get("time") or 0) / (1000.0 if (m.get("time") or 0) > 1e11 else 1))
                     n += 1
                 except Exception:
                     pass
+            del seen[:-600]
             if n:
                 s.save()
         if on_done:

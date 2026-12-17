@@ -83,9 +83,58 @@ export default {
     if (p === "/vc/follow") {
       const a = String(body.uid || "").slice(0, 20), b = String(body.target || "").slice(0, 20);
       if (!a || !b || a === b) return json({ ok: false, error: "ID galat" }, 400);
-      if (body.on === false) await env.VC_KV.delete("fol:" + a + ":" + b);
-      else await env.VC_KV.put("fol:" + a + ":" + b, "1");
+      if (body.on === false) {
+        await env.VC_KV.delete("fol:" + a + ":" + b);
+        await env.VC_KV.delete("fby:" + b + ":" + a);
+      } else {
+        await env.VC_KV.put("fol:" + a + ":" + b, "1");
+        await env.VC_KV.put("fby:" + b + ":" + a, "1");
+      }
       return json({ ok: true, following: body.on !== false });
+    }
+    // ---------- VIBE WORLD profiles: search by ID, followers / following lists, visitors ----------
+    if (p === "/vc/profile/save") {
+      const uid = String(body.uid || "").slice(0, 20);
+      const u = await env.VC_KV.get("user:" + uid, "json");
+      if (!u) return json({ ok: false });
+      u.bio = String(body.bio || "").slice(0, 120);
+      u.gender = String(body.gender || "").slice(0, 10);
+      u.country = String(body.country || "").slice(0, 3);
+      u.level = Number(body.level || 0);
+      await env.VC_KV.put("user:" + uid, JSON.stringify(u));
+      return json({ ok: true });
+    }
+    if (p === "/vc/user") {
+      const uid = String(body.uid || "").slice(0, 20), me = String(body.me || "").slice(0, 20);
+      const u = await env.VC_KV.get("user:" + uid, "json");
+      if (!u) return json({ found: false });
+      const fol = await env.VC_KV.list({ prefix: "fby:" + uid + ":", limit: 1000 });
+      const fing = await env.VC_KV.list({ prefix: "fol:" + uid + ":", limit: 1000 });
+      if (me && me !== uid && !(await env.VC_KV.get("vis:" + uid + ":" + me))) {
+        await env.VC_KV.put("vis:" + uid + ":" + me, "1", { expirationTtl: 90 * 24 * 3600 });
+        u.visitors = (u.visitors || 0) + 1;
+        await env.VC_KV.put("user:" + uid, JSON.stringify(u));
+      }
+      return json({
+        found: true, uid, name: u.name || "", svip: u.svip || 0, bio: u.bio || "",
+        gender: u.gender || "", country: u.country || "", level: u.level || 0,
+        followers: fol.keys.length, following: fing.keys.length, visitors: u.visitors || 0,
+        online: Date.now() - (u.last || 0) < 60000,
+        i_follow: me ? !!(await env.VC_KV.get("fol:" + me + ":" + uid)) : false,
+        follows_me: me ? !!(await env.VC_KV.get("fol:" + uid + ":" + me)) : false,
+      });
+    }
+    if (p === "/vc/social") {
+      const uid = String(body.uid || "").slice(0, 20);
+      const pre = body.kind === "followers" ? "fby:" : "fol:";
+      const r = await env.VC_KV.list({ prefix: pre + uid + ":", limit: 200 });
+      const out = [];
+      for (const k of r.keys.slice(0, 100)) {
+        const id = k.name.split(":")[2];
+        const u = await env.VC_KV.get("user:" + id, "json");
+        out.push({ uid: id, name: (u && u.name) || "", svip: (u && u.svip) || 0 });
+      }
+      return json(out);
     }
     if (p === "/vc/following") {
       const f = await env.VC_KV.get("fol:" + String(body.uid) + ":" + String(body.target));

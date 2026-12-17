@@ -279,11 +279,22 @@ def install(main):
             pass
     main.VoiceChatApp.on_start = on_start
     main.vibe_note = note
+    import social
+    import rewards
+    import home_vibe
+    social.install(main)
+    rewards.install(main)
+    home_vibe.install(main)
     # premium gifts: a big full-screen animation before the normal 3D gift
     R = main.RoomScreen
     old_play = R.play_gift
 
     def play_gift(self, pic, n, price, won):
+        try:
+            st = M.app().store
+            st.d["week_gifts"] = st.d.get("week_gifts", 0) + 1
+        except Exception:
+            pass
         try:
             if str(pic).startswith("gift_pg_"):
                 big_anim(self, pic)
