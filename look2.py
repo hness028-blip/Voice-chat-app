@@ -528,7 +528,7 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     back.bind(on_release=lambda *x: mv.dismiss())
     cover.add_widget(back)
     vis = Text("Today's visitors: %d" % s.d.get("visitors", 0), 12, (1, 1, 1), halign="center",
-               size_hint=(None, None), size=(dp(150), dp(28)), pos_hint={"right": 0.98, "top": 0.95})
+               size_hint=(None, None), width=dp(150), height=dp(28), pos_hint={"right": 0.98, "top": 0.95})
     round_bg(vis, (0, 0, 0, 0.5), dp(14))
     cover.add_widget(vis)
     fam_av = FloatLayout(size_hint=(None, None), size=(dp(92), dp(104)), pos_hint={"x": 0.0, "y": 0.0})

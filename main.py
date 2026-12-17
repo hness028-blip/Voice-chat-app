@@ -750,7 +750,7 @@ class RoomScreen(Screen):
             label = "+%s coins!" % fmt(won)
         if label:
             t = Text("[b]%s[/b]" % label, 30, C.gold if won else C.main, halign="center",
-                     wrap=False, size_hint=(None, None), size=(W, dp(50)), outline_width=2,
+                     wrap=False, size_hint=(None, None), width=W, height=dp(50), outline_width=2,
                      outline_color=(1, 1, 1, 1))
             t.pos = (0, H * 0.55 - sz * 0.8)
             self.fx.add_widget(t)

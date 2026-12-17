@@ -41,12 +41,67 @@ def _label(txt, size=12):
     return M.Text(txt, size, M.C.white, halign="center", size_hint_y=None, height=dp(30))
 
 
+SHINE = [(0.95, 0.45, 0.15), (0.20, 0.55, 0.95), (0.65, 0.30, 0.95), (0.95, 0.25, 0.45),
+         (0.10, 0.70, 0.55), (0.95, 0.70, 0.15), (0.25, 0.75, 0.95), (0.85, 0.30, 0.75)]
+
+
+class ShinyIcon(ButtonBehavior, BoxLayout):
+    """Round glossy 3D button: coloured gradient ball, gold rim, glass shine,
+    soft shadow, and the icon on top - like the big apps' menu icons."""
+
+    def __init__(self, pic, color, size, fn, **kw):
+        super().__init__(size_hint=(None, None), size=(size, size), **kw)
+        from kivy.graphics import Color, Ellipse, Line
+        c = color
+        with self.canvas.before:
+            Color(0, 0, 0, 0.35)
+            self._sh = Ellipse()
+            Color(c[0] * 0.45, c[1] * 0.45, c[2] * 0.45, 1)       # dark base (3D depth)
+            self._d = Ellipse()
+            Color(c[0], c[1], c[2], 1)                            # main ball
+            self._b = Ellipse()
+            Color(min(1, c[0] + 0.25), min(1, c[1] + 0.25), min(1, c[2] + 0.25), 0.55)
+            self._l = Ellipse()                                   # lighter upper part
+            Color(1, 1, 1, 0.45)
+            self._g = Ellipse()                                   # glass shine
+            Color(1.0, 0.82, 0.35, 1)
+            self._r = Line(width=dp(1.6))                         # gold rim
+        self.img = Image(source=M.A + pic + ".png", allow_stretch=True)
+        self.add_widget(self.img)
+        self.padding = size * 0.2
+        self.bind(pos=self._u, size=self._u)
+        self.bind(on_release=lambda *a: fn())
+
+    def _u(self, *a):
+        x, y, w, h = self.x, self.y, self.width, self.height
+        self._sh.pos, self._sh.size = (x + w * 0.08, y - h * 0.06), (w * 0.84, h * 0.2)
+        self._d.pos, self._d.size = (x, y - h * 0.04), (w, h)
+        self._b.pos, self._b.size = (x, y), (w, h)
+        self._l.pos, self._l.size = (x + w * 0.08, y + h * 0.35), (w * 0.84, h * 0.6)
+        self._g.pos, self._g.size = (x + w * 0.24, y + h * 0.66), (w * 0.52, h * 0.24)
+        self._r.circle = (x + w / 2, y + h / 2, w / 2 - dp(1))
+
+    def on_press(self):
+        self.opacity = 0.7
+
+    def on_release(self):
+        self.opacity = 1
+
+
+_shine_i = [0]
+
+
 def grid_item(pic, txt, fn, pic_size=dp(54)):
-    box = BoxLayout(orientation="vertical", size_hint_y=None, height=pic_size + dp(36),
-                    spacing=dp(2))
+    box = BoxLayout(orientation="vertical", size_hint_y=None, height=pic_size + dp(40),
+                    spacing=dp(4))
     row = BoxLayout(size_hint_y=None, height=pic_size)
     row.add_widget(Label())
-    row.add_widget(icon(pic, pic_size, fn))
+    if pic.startswith("bd_"):                # these pictures are already shiny badges
+        row.add_widget(icon(pic, pic_size, fn))
+    else:
+        col = SHINE[_shine_i[0] % len(SHINE)]
+        _shine_i[0] += 1
+        row.add_widget(ShinyIcon(pic, col, pic_size, fn))
     row.add_widget(Label())
     box.add_widget(row)
     box.add_widget(_label(txt))
@@ -54,8 +109,8 @@ def grid_item(pic, txt, fn, pic_size=dp(54)):
 
 
 def section(title):
-    return M.Text("[b]%s[/b]" % title, 13, M.C.sub, halign="center", size_hint_y=None,
-                  height=dp(26))
+    return M.Text("[b]%s[/b]" % title, 14, (1.0, 0.80, 0.35), halign="center", size_hint_y=None,
+                  height=dp(28))
 
 
 def dark_sheet(title, h):
@@ -265,7 +320,10 @@ def open_emoji_panel(room):
 
 # --------------------------------------------------------------- menu panel
 def open_menu(room):
-    mv, box = M.sheet("Menu", 0.78)
+    import look2
+    mv, box = look2.panel(0.72)
+    _shine_i[0] = 0
+    box.add_widget(M.Text("[b]Menu[/b]", 20, M.C.white, size_hint_y=None, height=dp(32)))
     body = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
     body.bind(minimum_height=body.setter("height"))
 
