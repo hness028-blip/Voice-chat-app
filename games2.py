@@ -28,7 +28,7 @@ SYMS = [("sym_seven", 20), ("gift_crown", 10), ("gift_diamond", 8), ("gift_star"
 
 def slot_game():
     m = _m()
-    mv, box = m.sheet("Lucky 777", 0.82)
+    mv, box = m.sheet("Lucky 777", 1.0)
     st = {"bet": 100, "busy": False}
     from kivy.graphics import Color as _Co, Rectangle as _Re
     with box.canvas.before:
@@ -106,7 +106,7 @@ CARD_NAMES = {1: "A", 11: "J", 12: "Q", 13: "K"}
 
 def dragon_game():
     m = _m()
-    mv, box = m.sheet("Dragon vs Tiger", 0.8)
+    mv, box = m.sheet("Dragon vs Tiger", 1.0)
     st = {"bet": 100, "busy": False, "side": "dragon"}
     table = BoxLayout(size_hint_y=None, height=dp(170), spacing=dp(10))
     sides = {}
@@ -195,7 +195,7 @@ FOODS = [("gift_cake", "Cake", 5), ("gift_heart", "Heart", 5), ("gift_rose", "Ro
 
 def greedy_game():
     m = _m()
-    mv, box = m.sheet("Greedy", 0.84)
+    mv, box = m.sheet("Greedy", 1.0)
     st = {"bet": 100, "busy": False, "pick": 0}
     g = GridLayout(cols=4, spacing=dp(8), size_hint_y=None, height=dp(240))
     tiles = []

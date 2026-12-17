@@ -30,7 +30,7 @@ BET_SECONDS = 12
 
 def _panel(bg_image, height=0.72):
     mv = ModalView(size_hint=(1, height), pos_hint={"x": 0, "y": 0}, background="",
-                   background_color=(0, 0, 0, 0.35), auto_dismiss=True)
+                   background_color=(0, 0, 0, 0.35), auto_dismiss=height < 1)
     root = FloatLayout()
     with root.canvas.before:
         Color(1, 1, 1, 1)
@@ -118,7 +118,7 @@ FW_PIC = {"melon": "fruit_melon", "seven": "sym_seven", "plum": "fruit_plum"}
 
 def fruit_wheel():
     s = M.app().store
-    mv, root = _panel("bg_palace.jpg", 0.78)
+    mv, root = _panel("bg_palace.jpg", 1.0)
     refresh = _top_bar(root, "Fruit Wheel", mv)
     st = {"chip": 500, "bets": {"melon": 0, "seven": 0, "plum": 0}, "hist": []}
     holder = FloatLayout(size_hint=(1, 0.5), pos_hint={"x": 0, "y": 0.4})
@@ -221,7 +221,7 @@ def greedy():
 def _ring_game(title, bg, icons, mults, rim_col, pitch_col, cell_col):
     BB_MULT = mults
     s = M.app().store
-    mv, root = _panel(bg, 0.82)
+    mv, root = _panel(bg, 1.0)
     refresh = _top_bar(root, title, mv)
     st = {"chip": 500, "bets": [0] * 8, "hist": []}
     ring = FloatLayout(size_hint=(1, 0.58), pos_hint={"x": 0, "y": 0.33})
@@ -351,7 +351,7 @@ GREEDY2 = [("food_meat", 50), ("food_chicken", 24), ("food_pizza", 14), ("food_s
 
 def greedy2():
     s = M.app().store
-    mv, root = _panel("bg_jungle.jpg", 0.9)
+    mv, root = _panel("bg_jungle.jpg", 1.0)
     refresh = _top_bar(root, "Greedy", mv)
     st = {"chip": 500, "bets": [0] * 8}
     ring = FloatLayout(size_hint=(1, 0.6), pos_hint={"x": 0, "y": 0.32})
@@ -466,7 +466,7 @@ CARD_TXT = {1: "A", 11: "J", 12: "Q", 13: "K"}
 
 def dragon_tiger():
     s = M.app().store
-    mv, root = _panel("bg_dragon.jpg", 0.9)
+    mv, root = _panel("bg_dragon.jpg", 1.0)
     refresh = _top_bar(root, "Dragon Tiger", mv)
     st = {"chip": 500, "bets": {"dragon": 0, "tie": 0, "tiger": 0}}
     PAY = {"dragon": 2, "tie": 8, "tiger": 2}

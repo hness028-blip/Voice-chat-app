@@ -75,10 +75,13 @@ def name_markup(name, store):
 
 def sheet(title, height=0.72):
     """A white panel that slides up from the bottom."""
-    mv = ModalView(size_hint=(0.97, height), background="",
-                   background_color=(0.2, 0.15, 0.3, 0.25), auto_dismiss=True)
+    full = height >= 1
+    mv = ModalView(size_hint=(1 if full else 0.97, height), background="",
+                   background_color=(0.2, 0.15, 0.3, 0.25), auto_dismiss=not full)
+    if full:                                   # games: whole screen
+        mv.pos_hint = {"x": 0, "y": 0}
     box = vbox(spacing=dp(10), padding=(dp(14), dp(12)))
-    round_bg(box, C.card, dp(26))
+    round_bg(box, C.card, 0 if full else dp(26))
     head = BoxLayout(size_hint_y=None, height=dp(36))
     head.add_widget(Text("[b]%s[/b]" % title, 18))
     close = Btn("x", C.soft, C.text, size=16, size_hint=(None, None), width=dp(36), height=dp(36))
@@ -1529,7 +1532,7 @@ def pay(state, mult):
 
 
 def wheel_game():
-    mv, box = sheet("Lucky Wheel", 0.8)
+    mv, box = sheet("Lucky Wheel", 1.0)
     st = {"bet": 100, "busy": False}
     segs = [0, 2, 0, 1.5, 0, 3, 0, 5]          # 8 slices
     holder = FloatLayout()
@@ -1585,7 +1588,7 @@ def wheel_game():
 
 
 def football_game():
-    mv, box = sheet("Penalty Kick", 0.8)
+    mv, box = sheet("Penalty Kick", 1.0)
     st = {"bet": 100, "busy": False}
     field = FloatLayout()
     round_bg(field, (0.80, 0.94, 0.85), dp(20))
@@ -1639,7 +1642,7 @@ def football_game():
 
 
 def race_game():
-    mv, box = sheet("Speed Race", 0.82)
+    mv, box = sheet("Speed Race", 1.0)
     st = {"bet": 100, "busy": False, "pick": 0}
     track = BoxLayout(orientation="vertical", spacing=dp(6))
     round_bg(track, (0.93, 0.92, 0.98), dp(18))
@@ -1700,7 +1703,7 @@ def race_game():
 
 
 def fruit_game():
-    mv, box = sheet("Fruit Pick", 0.7)
+    mv, box = sheet("Fruit Pick", 1.0)
     st = {"bet": 100, "busy": False}
     res = Text("3 mein se ek chunein - jismein sitara ho wo jeet!", 15, halign="center",
                size_hint_y=None, height=dp(44))
