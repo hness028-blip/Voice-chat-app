@@ -1,0 +1,170 @@
+# Headless click-through test (runs on GitHub, not in the app).
+# Opens every tab, game, room panel and page, presses buttons, waits for game
+# rounds, and prints every error with its full traceback.
+import os
+import sys
+import time
+import traceback
+
+sys.path.insert(0, os.getcwd())
+os.environ.setdefault("KIVY_NO_ARGS", "1")
+from kivy.config import Config
+Config.set("graphics", "width", "400")
+Config.set("graphics", "height", "860")
+
+from kivy.base import ExceptionHandler, ExceptionManager
+from kivy.clock import Clock
+from kivy.core.window import Window
+from kivy.uix.behaviors import ButtonBehavior
+from kivy.uix.modalview import ModalView
+
+ERRS = []
+
+
+class Log(ExceptionHandler):
+    def handle_exception(self, inst):
+        tb = traceback.format_exc()
+        ERRS.append(("clock/event", tb))
+        print("!!! ERROR (clock/event)\n" + tb, flush=True)
+        return ExceptionManager.PASS
+
+
+ExceptionManager.handlers.insert(0, Log()) if hasattr(ExceptionManager, "handlers") else None
+import main  # noqa: E402
+
+
+STEPS = []
+
+
+def step(name, wait=1.0):
+    def deco(fn):
+        STEPS.append((name, fn, wait))
+        return fn
+    return deco
+
+
+def modals():
+    return [w for w in Window.children if isinstance(w, ModalView)]
+
+
+def close_modals():
+    for m in modals():
+        try:
+            m.dismiss(animation=False)
+        except Exception:
+            ERRS.append(("dismiss", traceback.format_exc()))
+
+
+def buttons(w):
+    out = []
+    for c in w.walk(restrict=True):
+        if isinstance(c, ButtonBehavior) and c is not w:
+            out.append(c)
+    return out
+
+
+def press_all(w, skip=("<", "x")):
+    for b in buttons(w):
+        if getattr(b, "text", None) in skip:
+            continue
+        try:
+            b.dispatch("on_press")
+            b.dispatch("on_release")
+        except Exception:
+            tb = traceback.format_exc()
+            ERRS.append(("press %s" % type(b).__name__, tb))
+            print("!!! ERROR pressing button\n" + tb, flush=True)
+
+
+def check_on_screen(label):
+    for m in modals():
+        x, y = m.pos
+        w, h = m.size
+        if y < -2 or x < -2 or y + h > Window.height + 2 or x + w > Window.width + 2:
+            msg = "%s: panel off screen pos=%s size=%s window=%s" % (label, m.pos, m.size, Window.size)
+            ERRS.append(("layout", msg))
+            print("!!! " + msg, flush=True)
+        print("  panel %s pos=%s size=%s (window %s)" % (label, [int(v) for v in m.pos],
+              [int(v) for v in m.size], Window.size), flush=True)
+
+
+app = None
+GAMES = [("fruit_wheel", lambda: main.games3.fruit_wheel()),
+         ("bounty_ball", lambda: main.games3.bounty_ball()),
+         ("greedy2", lambda: main.games3.greedy2()),
+         ("dragon_tiger", lambda: main.games3.dragon_tiger()),
+         ("slot", lambda: main.games2.slot_game()),
+         ("wheel", lambda: main.wheel_game()),
+         ("football", lambda: main.football_game()),
+         ("race", lambda: main.race_game()),
+         ("fruit_pick", lambda: main.fruit_game())]
+
+
+def run_all(dt):
+    a = main.App.get_running_app()
+    a.store["coins"] = 10000000
+    seq = []
+    for tab in ("Rooms", "Games", "Family", "Me"):
+        seq.append(("tab " + tab, lambda t=tab: a.home.show(t), 0.6))
+    for nm, fn in GAMES:
+        seq.append(("open game " + nm, fn, 1.0))
+        seq.append(("layout " + nm, lambda nm=nm: check_on_screen(nm), 0.1))
+        seq.append(("bet " + nm, lambda: [press_all(m) for m in modals()], 15.0))
+        seq.append(("bet again " + nm, lambda: [press_all(m) for m in modals()], 15.0))
+        seq.append(("close " + nm, close_modals, 0.5))
+    for pg in ("svip", "wallet", "tasks", "frames", "custom", "owner"):
+        seq.append(("page " + pg, lambda p=pg: a.open_named(p), 0.8))
+        seq.append(("press page " + pg, lambda: press_all(a.sm.current_screen, skip=("<", "x", "Buy", "Recharge")), 1.0))
+        seq.append(("close page " + pg, close_modals, 0.3))
+    seq.append(("back home", lambda: a.go("home", "right"), 0.5))
+    seq.append(("enter room", lambda: a.enter_room("Test Room", "123", 15), 1.5))
+    seq.append(("take seat", lambda: a.room.take_seat(a.room.seats[3]), 1.0))
+    seq.append(("close", close_modals, 0.3))
+    for i, nm in enumerate(["chat", "emoji", "mic", "gift", "game", "menu", "msg"]):
+        def opener(i=i):
+            bar = a.room.mic_btn.parent.parent
+            cells = list(reversed(bar.children))
+            btn = cells[i].children[1]
+            btn.dispatch("on_press")
+            btn.dispatch("on_release")
+        seq.append(("room icon " + nm, opener, 1.0))
+        seq.append(("press inside " + nm, lambda: [press_all(m) for m in modals()[:1]], 6.0))
+        seq.append(("close " + nm, close_modals, 0.6))
+    seq.append(("leave room", lambda: a.go("home", "right"), 1.0))
+    run_seq(seq, 0)
+
+
+def run_seq(seq, i):
+    if i >= len(seq):
+        return finish()
+    name, fn, wait = seq[i]
+    print("-> " + name, flush=True)
+    try:
+        fn()
+    except Exception:
+        tb = traceback.format_exc()
+        ERRS.append((name, tb))
+        print("!!! ERROR in step %s\n%s" % (name, tb), flush=True)
+    Clock.schedule_once(lambda dt: run_seq(seq, i + 1), wait)
+
+
+def finish():
+    print("\n================ SMOKE RESULT: %d problem(s) ================" % len(ERRS), flush=True)
+    seen = set()
+    for where, tb in ERRS:
+        key = tb.strip().splitlines()[-1] if tb.strip() else tb
+        if (where, key) in seen:
+            continue
+        seen.add((where, key))
+        print("### " + where + "\n" + tb, flush=True)
+    main.App.get_running_app().stop()
+    os._exit(1 if ERRS else 0)
+
+
+class T(main.VoiceChatApp):
+    def on_start(self):
+        Clock.schedule_once(run_all, 2)
+
+
+if __name__ == "__main__":
+    T().run()

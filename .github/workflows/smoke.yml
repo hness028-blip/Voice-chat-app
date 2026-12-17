@@ -1,0 +1,22 @@
+name: Smoke test
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install Kivy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri libmtdev1 libsdl2-2.0-0
+          pip install "kivy[base]==2.3.0"
+      - name: Click through the whole app
+        run: timeout 900 xvfb-run -a -s "-screen 0 400x860x24" python tests/smoke.py 2>&1 | grep -v "^\[DEBUG" | tail -400

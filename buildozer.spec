@@ -4,7 +4,7 @@ package.name = voicechat
 package.domain = org.shutup
 source.dir = .
 source.include_exts = py,png,jpg,kv,json,ttf
-source.exclude_dirs = bin,.github,server,__pycache__
+source.exclude_dirs = bin,.github,server,tests,__pycache__
 icon.filename = %(source.dir)s/icon.png
 version = 1.0
 requirements = python3,kivy==2.3.0,certifi,pyjnius,android
