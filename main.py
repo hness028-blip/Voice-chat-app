@@ -75,7 +75,7 @@ def sheet(title, height=0.72):
     mv = ModalView(size_hint=(0.97, height), background="",
                    background_color=(0.2, 0.15, 0.3, 0.25), auto_dismiss=True)
     box = vbox(spacing=dp(10), padding=(dp(14), dp(12)))
-    round_bg(box, C.white, dp(26))
+    round_bg(box, C.card, dp(26))
     head = BoxLayout(size_hint_y=None, height=dp(36))
     head.add_widget(Text("[b]%s[/b]" % title, 18))
     close = Btn("x", C.soft, C.text, size=16, size_hint=(None, None), width=dp(36), height=dp(36))
@@ -284,7 +284,7 @@ class RoomScreen(Screen):
 
         bar = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(6))
         self.inp = TextInput(hint_text="Kuch likhein...", multiline=False, font_size=dp(15),
-                             background_color=rgba(C.white), foreground_color=rgba(C.text),
+                             background_color=rgba(C.soft), foreground_color=rgba(C.text),
                              padding=(dp(12), dp(14)), cursor_color=rgba(C.main))
         self.inp.bind(on_text_validate=lambda *a: self.send_text())
         bar.add_widget(self.inp)
@@ -925,7 +925,7 @@ class MeTab(BoxLayout):
         nm_row.add_widget(sv)
         col.add_widget(nm_row)
         col.add_widget(Text("Theme chunein", 14, C.sub, size_hint_y=None, height=dp(22)))
-        th = GridLayout(cols=5, spacing=dp(8), size_hint_y=None, height=dp(48))
+        th = GridLayout(cols=4, spacing=dp(8), size_hint_y=None, height=dp(100))
         for nm, t in THEMES.items():
             b = Btn(nm, t["main"], size=11, height=dp(44))
             b.bind(on_release=lambda *a, nm=nm: app().set_theme(nm))
@@ -993,7 +993,7 @@ def build_svip(col):
     g.bind(minimum_height=g.setter("height"))
     for l, perk in SVIP_PERKS:
         on = lv >= l
-        c = Card(color=C.white if on else C.soft, shadow=on, orientation="vertical",
+        c = Card(color=C.card if on else C.soft, shadow=on, orientation="vertical",
                  size_hint_y=None, height=dp(96), padding=dp(6), spacing=dp(2))
         c.add_widget(Image(source=A + "svip%d.png" % l, opacity=1 if on else 0.4))
         c.add_widget(Text(perk, 11, C.text if on else C.sub, halign="center",
@@ -1388,7 +1388,7 @@ class Home(Screen):
         body = {"Rooms": RoomsTab, "Games": GamesTab, "Family": FamilyTab, "Me": MeTab}[self.tab]
         self.box.add_widget(body())
         nav = BoxLayout(size_hint_y=None, height=dp(70), padding=(dp(8), dp(6)), spacing=dp(4))
-        round_bg(nav, C.white, dp(24), shadow=True)
+        round_bg(nav, C.card, dp(24), shadow=True)
         for nm, pic in self.TABS:
             on = nm == self.tab
             t = Tile(A + pic + ".png", nm, img=dp(28), size=11, padding=dp(2),
@@ -1415,8 +1415,9 @@ class VoiceChatApp(App):
 
     def _build(self):
         self.store = Store(self.user_data_dir)
-        if self.store["theme"] not in THEMES:      # old pink themes are gone
-            self.store["theme"] = "Ocean"
+        if self.store["theme"] not in THEMES or not self.store.d.get("dark_v1"):
+            self.store["theme"] = "Night Gold"     # dark shiny look is the new default
+            self.store["dark_v1"] = True
         C.apply(self.store["theme"])
         Window.clearcolor = rgba(C.bg)
         self.root_box = FloatLayout()

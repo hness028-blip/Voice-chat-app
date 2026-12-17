@@ -13,6 +13,18 @@ from kivy.uix.widget import Widget
 
 # ---------- light, cute themes (user picks one in Settings) ----------
 THEMES = {
+    "Night Gold": {"bg": (0.04, 0.045, 0.10), "main": (0.96, 0.72, 0.22),
+                   "soft": (0.15, 0.16, 0.27), "two": (0.56, 0.36, 0.98),
+                   "card": (0.09, 0.10, 0.19), "text": (0.96, 0.96, 1.0),
+                   "sub": (0.66, 0.69, 0.82)},
+    "Night Purple": {"bg": (0.06, 0.03, 0.12), "main": (0.78, 0.40, 1.00),
+                     "soft": (0.18, 0.12, 0.30), "two": (0.98, 0.70, 0.22),
+                     "card": (0.11, 0.07, 0.21), "text": (0.97, 0.95, 1.0),
+                     "sub": (0.70, 0.64, 0.84)},
+    "Night Blue": {"bg": (0.03, 0.06, 0.12), "main": (0.22, 0.75, 1.00),
+                   "soft": (0.11, 0.18, 0.30), "two": (0.98, 0.72, 0.22),
+                   "card": (0.07, 0.12, 0.22), "text": (0.95, 0.97, 1.0),
+                   "sub": (0.63, 0.72, 0.84)},
     "Ocean":    {"bg": (0.955, 0.975, 1.00), "main": (0.16, 0.45, 0.90), "soft": (0.86, 0.92, 1.00),
                  "two": (0.05, 0.70, 0.75)},
     "Royal":    {"bg": (0.965, 0.96, 1.00), "main": (0.36, 0.27, 0.85), "soft": (0.90, 0.88, 1.00),
@@ -24,7 +36,7 @@ THEMES = {
     "Teal":     {"bg": (0.95, 0.985, 0.99), "main": (0.03, 0.55, 0.62), "soft": (0.83, 0.94, 0.96),
                  "two": (0.95, 0.65, 0.10)},
 }
-DEFAULT_THEME = "Ocean"
+DEFAULT_THEME = "Night Gold"
 
 
 class C:
@@ -42,6 +54,9 @@ class C:
     def apply(name):
         t = THEMES.get(name, THEMES[DEFAULT_THEME])
         C.bg, C.main, C.soft, C.two = t["bg"], t["main"], t["soft"], t["two"]
+        C.card = t.get("card", (1, 1, 1))
+        C.text = t.get("text", (0.23, 0.21, 0.31))
+        C.sub = t.get("sub", (0.52, 0.50, 0.60))
 
 
 C.apply(DEFAULT_THEME)
@@ -63,12 +78,16 @@ def round_bg(widget, color, radius=dp(18), shadow=False, line=None):
             sr = RoundedRectangle(radius=[radius])
         col = Color(*rgba(color) if len(color) == 3 else color)
         rr = RoundedRectangle(radius=[radius])
+        Color(1, 1, 1, 0.06)                       # shine on the top half
+        hl = RoundedRectangle(radius=[radius, radius, 0, 0])
         if line:
             lc = Color(*rgba(line))
             ln = Line(width=dp(1.2))
 
     def upd(*a):
         rr.pos, rr.size = widget.pos, widget.size
+        hl.pos = (widget.x, widget.y + widget.height * 0.5)
+        hl.size = (widget.width, widget.height * 0.5)
         if shadow:
             sr.pos = (widget.x, widget.y - dp(3))
             sr.size = widget.size
