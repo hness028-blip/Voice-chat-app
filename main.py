@@ -277,7 +277,49 @@ class RoomScreen(Screen):
             self.my_seat = None
             self.say_sys("%s mic se utar gaye" % s["name"])
         else:
-            self.open_gifts(seat)
+            self.open_profile(seat)
+
+    def open_profile(self, seat):
+        mv, box = sheet(seat.user, 0.42)
+        row = BoxLayout(size_hint_y=None, height=dp(80), spacing=dp(10))
+        row.add_widget(Image(source=A + "avatar.png", size_hint_x=None, width=dp(70)))
+        row.add_widget(Text("[b]%s[/b]\nSeat %d   |   <3 %s" % (seat.user, seat.n, fmt(seat.hearts)),
+                            15))
+        box.add_widget(row)
+        g = Btn("Gift bhejo", C.main)
+        g.bind(on_release=lambda *a: (mv.dismiss(), self.open_gifts(seat)))
+        box.add_widget(g)
+        r = Btn("Complaint / Report", C.red)
+        r.bind(on_release=lambda *a: (mv.dismiss(), self.report_user(seat)))
+        box.add_widget(r)
+        mv.open()
+
+    def report_user(self, seat):
+        mv, box = sheet("Complaint: " + seat.user, 0.5)
+        box.add_widget(Text("Kya masla hai? Owner dekh kar ID block kar sakta hai.", 13, C.sub,
+                            size_hint_y=None))
+        reasons = ["Gaali / badtameezi", "Ghalat tasveer / naam", "Fraud / dhoka", "Tang kar raha hai"]
+        g = GridLayout(cols=2, spacing=dp(8), size_hint_y=None, height=dp(104))
+        for rs in reasons:
+            b = Btn(rs, C.soft, C.text, 12, height=dp(46))
+            b.bind(on_release=lambda *a, rs=rs: send(rs))
+            g.add_widget(b)
+        box.add_widget(g)
+        other = TextInput(hint_text="Ya khud likhein...", size_hint_y=None, height=dp(70),
+                          font_size=dp(14))
+        box.add_widget(other)
+        ok = Btn("Bhejo", C.red)
+        ok.bind(on_release=lambda *a: send(other.text.strip() or "Complaint"))
+        box.add_widget(ok)
+
+        def send(reason):
+            import threading
+            s = app().store
+            uid = getattr(seat, "uid", "") or seat.user
+            threading.Thread(target=lambda: s.report(uid, seat.user, reason), daemon=True).start()
+            mv.dismiss()
+            toast("Complaint bhej di. Shukriya!", C.mint)
+        mv.open()
 
     # ----- emojis -----
     def open_emojis(self):
@@ -1154,6 +1196,58 @@ class VoiceChatApp(App):
         self.root_box = FloatLayout()
         self.make_ui()
         return self.root_box
+
+    def on_start(self):
+        Clock.schedule_once(lambda dt: self.ping(), 2)
+        Clock.schedule_interval(lambda dt: self.ping(), 8)
+
+    def ping(self):
+        import threading
+
+        def run():
+            r = self.store.ping()
+            if r:
+                Clock.schedule_once(lambda dt: self.after_ping(r))
+        threading.Thread(target=run, daemon=True).start()
+
+    def after_ping(self, r):
+        add = int(r.get("add_coins") or 0)
+        if add > 0:
+            self.store.add(add)
+            self.store["recharged"] = self.store["recharged"] + add   # counts for SVIP
+            toast("+%s coins aapki ID mein aa gaye!" % fmt(add), C.mint)
+            self.refresh()
+        if r.get("blocked"):
+            self.lock("Aap ki ID block hai.\n" + (r.get("reason") or ""))
+        elif r.get("app_off"):
+            self.lock(r.get("notice") or "App abhi band hai, thori der baad aayen.")
+        else:
+            self.unlock()
+            note = r.get("notice") or ""
+            if note and note != getattr(self, "_last_notice", ""):
+                self._last_notice = note
+                toast(note[:80], C.two)
+
+    def lock(self, msg):
+        if getattr(self, "_lock", None) is not None:
+            self._lock_text.text = msg
+            return
+        lk = vbox(spacing=dp(14), padding=dp(30))
+        round_bg(lk, C.bg, 0)
+        lk.add_widget(Widget())
+        lk.add_widget(Image(source=A + "emo_sad.png", size_hint_y=None, height=dp(110)))
+        self._lock_text = Text(msg, 17, halign="center", size_hint_y=None)
+        lk.add_widget(self._lock_text)
+        lk.add_widget(Text("ID: %s" % self.store["uid"], 13, C.sub, halign="center",
+                           size_hint_y=None))
+        lk.add_widget(Widget())
+        self._lock = lk
+        self.root_box.add_widget(lk)
+
+    def unlock(self):
+        if getattr(self, "_lock", None) is not None:
+            self.root_box.remove_widget(self._lock)
+            self._lock = None
 
     def make_ui(self):
         self.root_box.clear_widgets()

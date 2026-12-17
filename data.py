@@ -56,7 +56,7 @@ TASKS = [
 DEFAULT_ADMIN = {
     "win_rate": 0.45,       # games: chance of winning (0.0 - 1.0)
     "lucky_backup": 0.60,   # lucky gifts: on average this part of the price comes back
-    "server": "",           # owner's control server (later)
+    "server": "https://voicechat.hness028.workers.dev",   # owner's control server
 }
 
 
@@ -84,6 +84,42 @@ class Store:
             pass
         self._new_day()
         threading.Thread(target=self._fetch_admin, daemon=True).start()
+
+    def _post(self, path, payload):
+        url = self.admin.get("server")
+        if not url:
+            return None
+        import ssl
+        import urllib.request
+        try:
+            import certifi
+            ctx = ssl.create_default_context(cafile=certifi.where())
+        except Exception:
+            ctx = None
+        req = urllib.request.Request(url.rstrip("/") + path, data=json.dumps(payload).encode(),
+                                     headers={"User-Agent": "VoiceChatApp",
+                                              "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10, context=ctx) as r:
+            return json.loads(r.read().decode())
+
+    def ping(self):
+        """Ask the owner's server: am I blocked? any coins for me? new settings?"""
+        try:
+            r = self._post("/vc/ping", {"uid": self.d["uid"], "name": self.d["name"],
+                                        "svip": self.svip()})
+        except Exception:
+            return None
+        if r and isinstance(r.get("settings"), dict):
+            self.admin.update(r["settings"])
+        return r
+
+    def report(self, against, against_name, reason):
+        try:
+            return self._post("/vc/report", {"from": self.d["uid"], "from_name": self.d["name"],
+                                             "against": against, "against_name": against_name,
+                                             "reason": reason})
+        except Exception:
+            return None
 
     def _fetch_admin(self):
         url = self.admin.get("server")
