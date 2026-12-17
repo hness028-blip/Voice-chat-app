@@ -62,7 +62,9 @@ class C:
 C.apply(DEFAULT_THEME)
 
 
-def rgba(c, a=1.0):
+def rgba(c, a=None):
+    if a is None:
+        a = c[3] if len(c) > 3 else 1.0
     return (c[0], c[1], c[2], a)
 
 

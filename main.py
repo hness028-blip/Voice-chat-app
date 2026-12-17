@@ -5,6 +5,7 @@ import sys
 import traceback
 
 import games2
+import games3
 import voice
 
 from kivy.animation import Animation
@@ -289,6 +290,7 @@ class RoomScreen(Screen):
         self.inp.bind(on_text_validate=lambda *a: self.send_text())
         bar.add_widget(self.inp)
         for label, fn, col in (("Emoji", self.open_emojis, C.two),
+                               ("Games", self.open_room_games, (0.2, 0.6, 0.35)),
                                ("Gift", self.open_gifts, C.main)):
             bt = Btn(label, col, size=13, size_hint=(None, None), width=dp(66), height=dp(48))
             bt.bind(on_release=lambda *a, f=fn: f())
@@ -298,6 +300,21 @@ class RoomScreen(Screen):
         Clock.schedule_interval(self.bot_tick, 6)
         Clock.unschedule(self.voice_tick)
         Clock.schedule_interval(self.voice_tick, 0.5)
+
+    def open_room_games(self):
+        mv, box = sheet("Games", 0.5)
+        g = GridLayout(cols=3, spacing=dp(8))
+        for pic, nm, fn in (("fruit_wheel", "Fruit Wheel", games3.fruit_wheel),
+                            ("team_6", "Bounty Ball", games3.bounty_ball),
+                            ("game_slot", "Lucky 777", games2.slot_game),
+                            ("game_greedy", "Greedy", games2.greedy_game),
+                            ("game_dragon", "Dragon Tiger", games2.dragon_game),
+                            ("game_wheel", "Lucky Wheel", wheel_game)):
+            t = Tile(A + pic + ".png", nm, img=dp(54), size=12)
+            t.bind(on_release=lambda *a, f=fn: (mv.dismiss(), f()))
+            g.add_widget(t)
+        box.add_widget(g)
+        mv.open()
 
     def on_leave(self, *a):
         Clock.unschedule(self.bot_tick)
@@ -720,7 +737,9 @@ class GamesTab(BoxLayout):
                                  ("game_slot", "Lucky 777", "Jackpot x20", games2.slot_game),
                                  ("game_dragon", "Dragon Tiger", "x2 / Tie x8",
                                   games2.dragon_game),
-                                 ("game_greedy", "Greedy", "x5 - x45", games2.greedy_game)):
+                                 ("game_greedy", "Greedy", "x5 - x45", games2.greedy_game),
+                                 ("fruit_wheel", "Fruit Wheel", "777 = x8", games3.fruit_wheel),
+                                 ("team_6", "Bounty Ball", "x2 - x100", games3.bounty_ball)):
             tl = Tile(A + pic + ".png", nm, sub, img=dp(96), size=15, size_hint_y=None,
                       height=dp(170))
             tl.bind(on_release=lambda *a, f=fn: f())
@@ -1566,6 +1585,7 @@ class ShowErrors(ExceptionHandler):
 
 ExceptionManager.add_handler(ShowErrors())
 games2.M = sys.modules[__name__]
+games3.M = sys.modules[__name__]
 
 if __name__ == "__main__":
     try:
