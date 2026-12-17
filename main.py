@@ -1191,6 +1191,8 @@ class VoiceChatApp(App):
 
     def _build(self):
         self.store = Store(self.user_data_dir)
+        if self.store["theme"] not in THEMES:      # old pink themes are gone
+            self.store["theme"] = "Ocean"
         C.apply(self.store["theme"])
         Window.clearcolor = rgba(C.bg)
         self.root_box = FloatLayout()

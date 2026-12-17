@@ -68,7 +68,7 @@ class Store:
             "coins": 20000, "recharged": 0, "sent": 0, "received": 0,
             "family": "", "family_exp": 0, "family_claimed": [],
             "checkin": "", "tasks_day": "", "tasks_done": [], "tasks_claimed": [],
-            "seats": 15, "theme": "Pink", "room_name": "ShutUp Room",
+            "seats": 15, "theme": "Ocean", "room_name": "ShutUp Room",
         }
         self.admin = dict(DEFAULT_ADMIN)
         try:
