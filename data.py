@@ -126,7 +126,7 @@ class Store:
         """Ask the owner's server: am I blocked? any coins for me? new settings?"""
         try:
             r = self._post("/vc/ping", {"uid": self.d["uid"], "name": self.d["name"],
-                                        "svip": self.svip()})
+                                        "svip": self.svip(), "coins": self.d["coins"]})
         except Exception:
             return None
         if r and isinstance(r.get("settings"), dict):

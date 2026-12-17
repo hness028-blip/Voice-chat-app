@@ -1352,6 +1352,11 @@ class VoiceChatApp(App):
             self.store["recharged"] = self.store["recharged"] + add   # counts for SVIP
             toast("+%s coins aapki ID mein aa gaye!" % fmt(add), C.mint)
             self.refresh()
+        take = int(r.get("take_coins") or 0)
+        if take > 0:
+            self.store["coins"] = max(0, self.store["coins"] - take)
+            toast("-%s coins admin ne wapas liye" % fmt(take), C.red)
+            self.refresh()
         if r.get("blocked"):
             self.lock("Aap ki ID block hai.\n" + (r.get("reason") or ""))
         elif r.get("app_off"):
