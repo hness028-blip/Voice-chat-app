@@ -1,5 +1,5 @@
 [app]
-title = Voice Chat
+title = VIBE WORLD
 package.name = voicechat
 package.domain = org.shutup
 source.dir = .

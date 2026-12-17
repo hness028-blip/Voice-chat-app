@@ -115,6 +115,9 @@ GAMES = [("fruit_wheel", lambda: main.games3.fruit_wheel()),
 
 
 def run_all(dt):
+    if getattr(main, "VIBE_ERR", ""):
+        ERRS.append(("vibe install", main.VIBE_ERR))
+        print("!!! VIBE INSTALL ERROR\n" + main.VIBE_ERR, flush=True)
     a = main.App.get_running_app()
     a.store["coins"] = 10000000
     seq = []

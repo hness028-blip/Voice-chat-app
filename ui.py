@@ -13,6 +13,12 @@ from kivy.uix.widget import Widget
 
 # ---------- light, cute themes (user picks one in Settings) ----------
 THEMES = {
+    # VIBE WORLD default: deep navy/purple, glass cards, purple -> pink accents
+    "Vibe Purple": {"bg": (0.055, 0.035, 0.15), "main": (0.70, 0.33, 1.00),
+                    "soft": (0.24, 0.17, 0.46, 0.85), "two": (1.00, 0.36, 0.70),
+                    "card": (0.22, 0.16, 0.46, 0.50), "text": (0.98, 0.97, 1.0),
+                    "sub": (0.76, 0.72, 0.92), "edge": (1, 1, 1, 0.22),
+                    "panel": (0.11, 0.07, 0.25, 0.98)},
     "Night Gold": {"bg": (0.04, 0.045, 0.10), "main": (0.96, 0.72, 0.22),
                    "soft": (0.15, 0.16, 0.27), "two": (0.56, 0.36, 0.98),
                    "card": (0.09, 0.10, 0.19), "text": (0.96, 0.96, 1.0),
@@ -52,7 +58,7 @@ THEMES = {
     "Teal":     {"bg": (0.95, 0.985, 0.99), "main": (0.03, 0.55, 0.62), "soft": (0.83, 0.94, 0.96),
                  "two": (0.95, 0.65, 0.10)},
 }
-DEFAULT_THEME = "Night Gold"
+DEFAULT_THEME = "Vibe Purple"
 
 
 class C:
@@ -65,6 +71,8 @@ class C:
     mint = (0.37, 0.83, 0.71)
     red = (1.00, 0.42, 0.45)
     white = (1, 1, 1)
+    edge = (0.86, 0.66, 0.26)
+    panel = (1, 1, 1)
 
     @staticmethod
     def apply(name):
@@ -73,6 +81,8 @@ class C:
         C.card = t.get("card", (1, 1, 1))
         C.text = t.get("text", (0.23, 0.21, 0.31))
         C.sub = t.get("sub", (0.52, 0.50, 0.60))
+        C.edge = t.get("edge", (0.86, 0.66, 0.26))
+        C.panel = t.get("panel", C.card)
 
 
 C.apply(DEFAULT_THEME)
@@ -94,6 +104,8 @@ def round_bg(widget, color, radius=dp(18), shadow=False, line=None, depth=False)
     stray lines show on the screen."""
     base = rgba(color) if len(color) == 3 else tuple(color)
     clear = base[3] < 0.05
+    if not line and 0.05 <= base[3] < 0.95:        # glass: a soft light border all round
+        line = (1, 1, 1, 0.22)
     with widget.canvas.before:
         if shadow and not clear:
             sc = Color(0.45, 0.35, 0.55, 0.08)
@@ -152,8 +164,8 @@ class Card(BoxLayout):
         kw.setdefault("padding", dp(12))
         kw.setdefault("spacing", dp(8))
         super().__init__(**kw)
-        if line is None and sum(C.card[:3]) < 0.8:      # dark theme: thin gold edge
-            line = (0.86, 0.66, 0.26)
+        if line is None and sum(C.card[:3]) < 0.8:      # dark theme: thin edge (gold / glass)
+            line = C.edge
         round_bg(self, color or C.card, radius, shadow, line)
 
 

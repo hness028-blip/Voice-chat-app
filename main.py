@@ -81,7 +81,7 @@ def sheet(title, height=0.72):
     if full:                                   # games: whole screen
         mv.pos_hint = {"x": 0, "y": 0}
     box = vbox(spacing=dp(10), padding=(dp(14), dp(12)))
-    round_bg(box, C.card, 0 if full else dp(26))
+    round_bg(box, C.panel, 0 if full else dp(26))
     head = BoxLayout(size_hint_y=None, height=dp(36))
     head.add_widget(Text("[b]%s[/b]" % title, 18))
     close = Btn("x", C.soft, C.text, size=16, size_hint=(None, None), width=dp(36), height=dp(36))
@@ -1766,8 +1766,8 @@ class Home(Screen):
         super().__init__(name="home", **kw)
         with self.canvas.before:                    # starry dark background
             from kivy.graphics import Color as _C, Rectangle as _R
-            _C(1, 1, 1, 0.55)
-            self._bg = _R(source=A + "room_bg.jpg")
+            _C(1, 1, 1, 1)
+            self._bg = _R(source=A + "vibe_bg.jpg")
         self.bind(pos=lambda *a: setattr(self._bg, "pos", self.pos),
                   size=lambda *a: setattr(self._bg, "size", self.size))
         self.tab = "Rooms"
@@ -1806,7 +1806,7 @@ class Home(Screen):
 
 
 class VoiceChatApp(App):
-    title = "Voice Chat"
+    title = "VIBE WORLD"
 
     def build(self):
         try:
@@ -1817,9 +1817,9 @@ class VoiceChatApp(App):
 
     def _build(self):
         self.store = Store(self.user_data_dir)
-        if self.store["theme"] not in THEMES or not self.store.d.get("dark_v1"):
-            self.store["theme"] = "Night Gold"     # dark shiny look is the new default
-            self.store["dark_v1"] = True
+        if self.store["theme"] not in THEMES or not self.store.d.get("vibe_v1"):
+            self.store["theme"] = "Vibe Purple"    # VIBE WORLD purple glass look is the default
+            self.store["vibe_v1"] = True
         C.apply(self.store["theme"])
         Window.clearcolor = rgba(C.bg)
         self.root_box = FloatLayout()
@@ -1984,6 +1984,13 @@ try:
     import look3  # noqa: E402  (SVIP entry show + chat bubbles)
     look3.install(sys.modules[__name__])
 except Exception:
+    traceback.print_exc()
+VIBE_ERR = ""
+try:
+    import vibe  # noqa: E402  (VIBE WORLD look: splash, particles, new bottom bar, games...)
+    vibe.install(sys.modules[__name__])
+except Exception:
+    VIBE_ERR = traceback.format_exc()
     traceback.print_exc()
 
 if __name__ == "__main__":
