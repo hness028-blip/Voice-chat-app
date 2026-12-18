@@ -535,7 +535,8 @@ class MeTab(BoxLayout):
             self.cnt[key] = v
             if key == "visitors":
                 self.new_badge = u.Text("", 9, (1, 1, 1), halign="center", wrap=False, size_hint=(None, None),
-                                        size=(dp(28), dp(16)), pos_hint={"right": 0.95, "top": 1.05})
+                                        pos_hint={"right": 0.95, "top": 1.05})
+                self.new_badge.size = (dp(28), dp(16))
                 self.new_badge.opacity = 0
                 u.round_bg(self.new_badge, (0.95, 0.25, 0.35), dp(8))
                 b.add_widget(self.new_badge)

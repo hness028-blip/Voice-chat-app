@@ -18,7 +18,11 @@ STAFF_ROLES = ("Super Admin", "Manager", "Admin", "CS", "Reseller")
 
 def _M():
     import sys
-    return sys.modules.get("__main__") or __import__("main")
+    for n in ("main", "__main__"):
+        m = sys.modules.get(n)
+        if m is not None and callable(getattr(m, "app", None)) and hasattr(m, "_bg_call"):
+            return m
+    return __import__("main")
 
 
 def staff_call(s, what, payload):
