@@ -1141,11 +1141,11 @@ def build_custom(col):
 
     def custom_wall(*a):
         """Own background costs coins: 3 days or 8 days."""
-        mv, box = sheet("Custom background", 0.42)
+        mv, box = sheet("Custom background", 0.5)
         box.add_widget(Text("Put your own picture as the room background.", 13, C.sub,
                             size_hint_y=None, height=dp(30)))
-        r = BoxLayout(size_hint_y=None, height=dp(64), spacing=dp(10))
-        for days, cost in ((3, 3000), (8, 7000)):
+        r = GridLayout(cols=2, size_hint_y=None, height=dp(138), spacing=dp(10))
+        for days, cost in ((3, 3000), (7, 6000), (8, 7000), (30, 20000)):
             b = Btn("[b]%d days[/b]\n%s coins" % (days, fmt(cost)), C.main, size=14, height=dp(64))
             b.bind(on_release=lambda *x, days=days, cost=cost: (mv.dismiss(), pay_pick(days, cost)))
             r.add_widget(b)

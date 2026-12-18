@@ -110,6 +110,40 @@ def pick_from_gallery(done, wall=False):
         try:
             uri = data.getData()
             act = PythonActivity.mActivity
+            mime = str(act.getContentResolver().getType(uri) or "")
+            if "gif" in mime and not wall:     # moving (GIF) picture: SVIP6 and up only
+                try:
+                    lv = store().svip()
+                except Exception:
+                    lv = 0
+                if lv < 6:
+                    Clock.schedule_once(lambda dt: M.toast("Moving (GIF) picture unlocks at SVIP6", C.red), 0)
+                    return
+                folder = M.app().user_data_dir
+                for old in os.listdir(folder):
+                    if old.startswith("user_dp_"):
+                        try:
+                            os.remove(os.path.join(folder, old))
+                        except Exception:
+                            pass
+                path = os.path.join(folder, "user_dp_%d.gif" % int(time.time()))
+                ins = act.getContentResolver().openInputStream(uri)
+                FileOutputStream = autoclass("java.io.FileOutputStream")
+                out = FileOutputStream(path)
+                buf = bytearray(65536)
+                total = 0
+                while True:
+                    n = ins.read(buf)
+                    if n is None or n <= 0:
+                        break
+                    out.write(buf, 0, n)
+                    total += n
+                    if total > 8 * 1024 * 1024:
+                        break
+                out.close()
+                ins.close()
+                Clock.schedule_once(lambda dt: done(path), 0)
+                return
             stream = act.getContentResolver().openInputStream(uri)
             BitmapFactory = autoclass("android.graphics.BitmapFactory")
             Bitmap = autoclass("android.graphics.Bitmap")
