@@ -180,6 +180,12 @@ def run_all(dt):
                    ("room_themes", lambda: __import__("look5").themes_picker(a.room)),
                    ("user_card_owner", lambda: __import__("look5").user_card("ShutUp", "143", 8)),
                    ("gift_fx", lambda: a.room.play_gift("gift_rose", 3, 2000, 500)),
+                   ("fx_lion", lambda: a.room.play_gift("fx_lion_icon", 1, 59999, 0)),
+                   ("fx_chariot", lambda: __import__("fx_real").play(a.room, "fx_chariot_gold", label="test")),
+                   ("fx_car_ruby", lambda: __import__("fx_real").play(a.room, "fx_car_ruby")),
+                   ("fx_chest", lambda: a.room.play_gift("fx_chest_icon", 1, 29999, 0)),
+                   ("fx_hearts", lambda: a.room.play_gift("fx_hearts_icon", 1, 9999, 0)),
+                   ("fx_entry", lambda: __import__("look3").entry_show(a.room)),
                    ("emoji_panel", lambda: __import__("look4").open_emojis(a.room)),
                    ("emoji_on_photo", lambda: (a.room.my_seat or a.room.seats[3]).show_emoji("emo_vw_love")),
                    ("fly_kiss", lambda: __import__("look4").fly(a.room, a.room.my_seat or a.room.seats[3], "emo_vw_kiss", "emo_vw_heart"))):

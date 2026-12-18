@@ -92,7 +92,7 @@ def avatar_widget(size, s=None, frame=True, wings=True):
         dx, dy, d = hole
         pic.size = (size * d * 1.02, size * d * 1.02)
         items[-1] = (pic, dx, dy)
-        f = Image(source=A + "frame_%s.png" % fr_id, size_hint=(None, None), size=(size, size),
+        f = Image(source=A + ("frame_%s.zip" if str(fr_id).startswith("pulse_") else "frame_%s.png") % fr_id, size_hint=(None, None), size=(size, size),
                   fit_mode="contain")
         fl.add_widget(f)
         items.append((f, 0, 0))

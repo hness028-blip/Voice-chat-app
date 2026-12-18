@@ -222,7 +222,7 @@ class Seat(BoxLayout):
             self.name.text = ("[b]%s[/b]" % user) if me else user
             fr = app().store.d.get("frame", "") if me else ""
             if fr:
-                self.frame.source = A + "frame_%s.png" % fr
+                self.frame.source = A + ("frame_%s.zip" if str(fr).startswith("pulse_") else "frame_%s.png") % fr
                 self.frame.opacity = 1
                 self.pic.size = (dp(46), dp(46))
             else:
@@ -931,7 +931,7 @@ class MeTab(BoxLayout):
         fr_id = s.d.get("frame") or ("svip%d" % min(lv, 8) if lv else "")
         if fr_id:
             pic.size = (dp(62), dp(62))
-            frm = Image(source=A + "frame_%s.png" % fr_id, size_hint=(None, None),
+            frm = Image(source=A + ("frame_%s.zip" if str(fr_id).startswith("pulse_") else "frame_%s.png") % fr_id, size_hint=(None, None),
                         size=(dp(112), dp(112)))
             av.add_widget(frm)
 
@@ -2103,6 +2103,13 @@ try:
 except Exception:
     import traceback as _tb6
     print(_tb6.format_exc())
+
+try:
+    import fx_real  # noqa: E402  (real SVGA/MP4 effects: luxury gifts, moving cars, chariots, pulse frames)
+    fx_real.install(sys.modules[__name__])
+except Exception:
+    import traceback as _tb7
+    print(_tb7.format_exc())
 
 if __name__ == "__main__":
     try:

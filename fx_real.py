@@ -1,0 +1,211 @@
+# Real animated effects made from the owner's SVGA / MP4 files.
+# Each effect is a sprite sheet (assets/fx_*.png) + its frame info (assets/fx_*.json).
+# Used for: luxury gifts, entry cars / chariots (Store > Car and SVIP entries).
+import json
+import traceback
+
+from kivy.animation import Animation
+from kivy.clock import Clock
+from kivy.core.image import Image as CoreImage
+from kivy.core.window import Window
+from kivy.metrics import dp
+from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.image import Image
+
+M = None
+A = "assets/"
+_SHEETS = {}
+
+# gift id -> effect sheet
+GIFT_FX = {
+    "rx_hearts": "fx_hearts", "rx_chest": "fx_chest", "rx_lion": "fx_lion",
+    "rx_icelion": "fx_lion_ice", "rx_car": "fx_car_gold", "rx_rubycar": "fx_car_ruby",
+    "rx_chariot": "fx_chariot_gold",
+}
+NEW_GIFTS = [
+    ("rx_hearts", "Love Burst", 9999, "fx_hearts_icon"),
+    ("rx_chest", "Treasure Chest", 29999, "fx_chest_icon"),
+    ("rx_car", "Gold Supercar", 39999, "fx_car_gold_icon"),
+    ("rx_rubycar", "Ruby Supercar", 39999, "fx_car_ruby_icon"),
+    ("rx_lion", "Fire Lion King", 59999, "fx_lion_icon"),
+    ("rx_icelion", "Ice Lion King", 59999, "fx_lion_ice_icon"),
+    ("rx_chariot", "Royal Chariot", 129999, "fx_chariot_gold_icon"),
+]
+# store cars with a real moving entry: key, name, picture, price per day, sheet
+NEW_CARS = [
+    ("xcar_gold", "Gold Supercar", "fx_car_gold_icon", 3999, "fx_car_gold"),
+    ("xcar_ruby", "Ruby Supercar", "fx_car_ruby_icon", 3999, "fx_car_ruby"),
+    ("xcar_sapphire", "Sapphire Supercar", "fx_car_sapphire_icon", 3999, "fx_car_sapphire"),
+    ("xcar_emerald", "Emerald Supercar", "fx_car_emerald_icon", 3999, "fx_car_emerald"),
+    ("xcar_pink", "Pink Diamond Supercar", "fx_car_pink_icon", 3999, "fx_car_pink"),
+    ("xcar_black", "Black Pearl Supercar", "fx_car_black_icon", 4500, "fx_car_black"),
+    ("xcar_silver", "Silver Ghost Supercar", "fx_car_silver_icon", 4500, "fx_car_silver"),
+    ("xchariot_gold", "Royal Gold Chariot", "fx_chariot_gold_icon", 7777, "fx_chariot_gold"),
+    ("xchariot_silver", "Silver Pegasus Chariot", "fx_chariot_silver_icon", 6666, "fx_chariot_silver"),
+    ("xchariot_rose", "Rose Pegasus Chariot", "fx_chariot_rose_icon", 6666, "fx_chariot_rose"),
+    ("xchariot_sapphire", "Sapphire Pegasus Chariot", "fx_chariot_sapphire_icon", 6666, "fx_chariot_sapphire"),
+]
+CAR_FX = {c[0]: c[4] for c in NEW_CARS}
+NEW_FRAMES = [("pulse_gold", "Royal Pulse Gold", 250000, 0),
+              ("pulse_purple", "Royal Pulse Purple", 200000, 0),
+              ("pulse_ice", "Royal Pulse Ice", 200000, 0)]
+
+
+def sheet(name):
+    if name not in _SHEETS:
+        info = json.load(open(A + name + ".json"))
+        tex = CoreImage(A + name + ".png").texture
+        frames = []
+        H = tex.height
+        for i in range(info["n"]):
+            r, c = divmod(i, info["cols"])
+            frames.append(tex.get_region(c * info["w"], H - (r + 1) * info["h"], info["w"], info["h"]))
+        _SHEETS[name] = (frames, info)
+    return _SHEETS[name]
+
+
+class FxPlayer(Image):
+    """Plays a sprite sheet once (or `loops` times) and removes itself."""
+
+    def __init__(self, name, loops=1, on_end=None, **kw):
+        kw.setdefault("fit_mode", "contain")
+        super().__init__(**kw)
+        self.frames, info = sheet(name)
+        self.left = len(self.frames) * loops
+        self.i = 0
+        self.on_end = on_end
+        self.texture = self.frames[0]
+        self.ev = Clock.schedule_interval(self.step, 1.0 / max(1, info["fps"]))
+
+    def step(self, dt):
+        self.i += 1
+        if self.i >= self.left:
+            self.ev.cancel()
+            if self.on_end:
+                self.on_end(self)
+            elif self.parent:
+                self.parent.remove_widget(self)
+            return False
+        self.texture = self.frames[self.i % len(self.frames)]
+
+
+def _band(room):
+    import fx3d
+    return fx3d.band(room)
+
+
+def play(room, name, wide=True, loops=1, label=None):
+    """Big effect in the room's middle band (between seats and chat)."""
+    try:
+        fx = room.fx
+        W = fx.width or Window.width
+        cy, top, bot, bh = _band(room)
+        frames, info = sheet(name)
+        ratio = info["h"] / float(info["w"])
+        w = W * (1.0 if wide else 0.75)
+        h = w * ratio
+        if h > bh * 1.15:
+            h = bh * 1.15
+            w = h / ratio
+        layer = FloatLayout(size_hint=(None, None), size=(W, h + dp(34)), pos=(0, cy - h / 2 - dp(17)))
+
+        def done(p):
+            Animation(opacity=0, d=0.3).start(layer)
+            Clock.schedule_once(lambda dt: layer.parent and layer.parent.remove_widget(layer), 0.35)
+        p = FxPlayer(name, loops=loops, on_end=done, size_hint=(None, None), size=(w, h),
+                     pos_hint={"center_x": 0.5, "top": 1})
+        layer.add_widget(p)
+        if label:
+            from ui import Text
+            t = Text(label, 14, (1, 0.95, 0.8), halign="center", size_hint=(None, None),
+                     size=(W * 0.86, dp(28)), pos_hint={"center_x": 0.5, "y": 0},
+                     outline_width=1, outline_color=(0, 0, 0, 0.85))
+            layer.add_widget(t)
+        fx.add_widget(layer)
+        return True
+    except Exception:
+        traceback.print_exc()
+        return False
+
+
+def install(main):
+    global M
+    M = main
+    import data
+    # gifts
+    have = {g[0] for g in data.GIFTS}
+    for g in NEW_GIFTS:
+        if g[0] not in have:
+            data.GIFTS.append(g)
+    # frames (animated on seats / profile, see frame_src)
+    have = {f[0] for f in data.FRAMES}
+    for f in NEW_FRAMES:
+        if f[0] not in have:
+            data.FRAMES.append(f)
+    # gift panel: a "Luxury" tab with the real effects
+    try:
+        import look2
+        old_tabs = look2.gift_tabs
+
+        def gift_tabs():
+            t = old_tabs()
+            lux = [("Effect", g) for g in NEW_GIFTS]
+            return [t[0], ("Luxury", lux)] + t[1:]
+        look2.gift_tabs = gift_tabs
+    except Exception:
+        traceback.print_exc()
+    # play the real effect when a luxury gift is sent
+    try:
+        R = main.RoomScreen
+        old_play = R.play_gift
+        by_pic = {g[3]: GIFT_FX[g[0]] for g in NEW_GIFTS}
+
+        def play_gift(self, pic, n, price, won):
+            if pic in by_pic:
+                play(self, by_pic[pic], wide=True)
+            return old_play(self, pic, n, price, won)
+        R.play_gift = play_gift
+    except Exception:
+        traceback.print_exc()
+    # store cars + entry show
+    try:
+        import store5
+        have = {c[0] for c in store5.CARS}
+        for c in NEW_CARS:
+            if c[0] not in have:
+                store5.CARS.append(c[:4])
+        old_show = store5.car_show
+
+        def car_show(room):
+            s = store5.S()
+            key = s.d.get("car", "")
+            if key in CAR_FX and store5.owned(key):
+                nm = next(c[1] for c in NEW_CARS if c[0] == key)
+                return play(room, CAR_FX[key], label="[b]%s[/b] arrived in %s" % (s["name"], nm))
+            return old_show(room)
+        store5.car_show = car_show
+    except Exception:
+        traceback.print_exc()
+    # SVIP entry without a car: SVIP7-8 Royal Chariot, SVIP4-6 Gold Supercar
+    try:
+        import look3
+        old_entry = look3.entry_show
+
+        def entry_show(room):
+            try:
+                s = M.app().store
+                key = s.d.get("car", "")
+                lv = look3.svip_of(s)
+                if not (key and key in CAR_FX) and lv >= 4:
+                    import store5
+                    if not (key and store5.owned(key)):
+                        nm = "Royal Chariot" if lv >= 7 else "Gold Supercar"
+                        play(room, "fx_chariot_gold" if lv >= 7 else "fx_car_gold",
+                             label="[b]%s[/b] (SVIP%d) arrived in %s" % (s["name"], lv, nm))
+                        return
+            except Exception:
+                traceback.print_exc()
+            old_entry(room)
+        look3.entry_show = entry_show
+    except Exception:
+        traceback.print_exc()
