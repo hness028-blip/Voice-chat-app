@@ -236,8 +236,17 @@ def user_card(name, uid="", svip=0, room=None, seat=None):
         mv.height = dp(290)
     mv.add_widget(box)
 
+    import time as _t
+    opened = [_t.time()]
+
     def _second_tap(w, t):
-        if t.is_double_tap and box.collide_point(*t.pos):
+        if not box.collide_point(*t.pos):
+            return
+        # double tap anywhere on the card, the 2nd tap of a fast double tap on the name,
+        # or one tap on the picture / name / ID opens the full profile
+        if uid and idrow.children and any(c.collide_point(*t.pos) for c in idrow.children if hasattr(c, "bind") and getattr(c, "text", "") == "Copy"):
+            return
+        if t.is_double_tap or _t.time() - opened[0] < 0.7 or av.collide_point(*t.pos) or info.collide_point(*t.pos):
             open_full()
             return True
     box.bind(on_touch_down=_second_tap)
