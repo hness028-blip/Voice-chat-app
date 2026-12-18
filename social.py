@@ -158,11 +158,11 @@ def pick_from_gallery(done, wall=False):
             mime = str(act.getContentResolver().getType(uri) or "")
             if "gif" in mime and not wall:     # moving (GIF) picture: SVIP6 and up only
                 try:
-                    lv = store().svip()
+                    lv = max(store().svip(), __import__("look5").vip_lv(store()))
                 except Exception:
                     lv = 0
-                if lv < 6:
-                    Clock.schedule_once(lambda dt: M.toast("Moving (GIF) picture unlocks at SVIP6", C.red), 0)
+                if lv < 6 and not store().d.get("owner_ok"):
+                    Clock.schedule_once(lambda dt: M.toast("Moving (GIF) picture unlocks at VIP6 / VIP7 / VIP8", C.red), 0)
                     return
                 folder = M.app().user_data_dir
                 for old in os.listdir(folder):
@@ -364,7 +364,7 @@ def search_user(prefill=""):
         uid = ti.text.strip()
         if uid:
             mv.dismiss()
-            user_profile(uid)
+            __import__("look5").user_card("", uid)
     go.bind(on_release=do)
     ti.bind(on_text_validate=do)
     mv.open()
@@ -483,7 +483,7 @@ def my_profile_lists(kind="followers"):
         r.add_widget(Image(source=A + "avatar.png", size_hint_x=None, width=dp(44)))
         r.add_widget(Text("[b]%s[/b]\n[size=11sp]ID %s[/size]" % (u.get("name") or "User", u["uid"]), 14))
         b = Btn("View", C.main, size=12, size_hint=(None, None), width=dp(70), height=dp(38))
-        b.bind(on_release=lambda *a, u=u: (mv.dismiss(), user_profile(u["uid"], u.get("name"))))
+        b.bind(on_release=lambda *a, u=u: (mv.dismiss(), __import__("look5").user_card(u.get("name") or "User", u["uid"])))
         r.add_widget(b)
         return r
 
@@ -510,8 +510,11 @@ def my_profile_lists(kind="followers"):
             bg(lambda: post("/vc/social", {"uid": s["uid"], "kind": "following"}),
                lambda r, e: fill(r if isinstance(r, list) and not e else local_following))
         elif k == "followers":
-            bg(lambda: post("/vc/social", {"uid": s["uid"], "kind": "followers"}),
-               lambda r, e: fill(r if isinstance(r, list) and not e else []))
+            def _got_f(r, e):
+                if isinstance(r, list) and not e:
+                    s.d["followers_ids"] = [str(x.get("uid")) for x in r]
+                fill(r if isinstance(r, list) and not e else [])
+            bg(lambda: post("/vc/social", {"uid": s["uid"], "kind": "followers"}), _got_f)
         else:
             def both():
                 a = post("/vc/social", {"uid": s["uid"], "kind": "followers"}) or []

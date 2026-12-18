@@ -55,6 +55,22 @@ def is_owner_id(uid):
     return str(uid) == OWNER_ID
 
 
+def vip_lv(s):
+    """VIP1-8 from the wealth level: VIP1 at Lv1, then one VIP every 10 levels (VIP8 at Lv70+)."""
+    try:
+        if str(s["uid"]) == OWNER_ID:
+            return 8
+        return max(1, min(8, 1 + wealth_lv(s) // 10))
+    except Exception:
+        return 1
+
+
+def vip_badge(lv, h=None):
+    h = h or dp(22)
+    return Image(source=A + "vip%d.png" % max(1, min(8, lv)), size_hint=(None, None),
+                 size=(h * 2.8, h), fit_mode="contain")
+
+
 def wealth_lv(s):
     try:
         import store5
@@ -101,7 +117,7 @@ def role_chips(uid, role="", svip=0, family=""):
         out.append(chip(role, (0.35, 0.30, 0.65)))
     if svip:
         im = Image(source=A + "svip%d.png" % max(1, min(8, int(svip))), size_hint=(None, None),
-                   size=(dp(44), dp(22)), fit_mode="contain")
+                   size=(dp(62), dp(22)), fit_mode="contain")
         out.append(im)
     if family:
         out.append(chip(family[:10], (0.20, 0.50, 0.80)))
@@ -118,11 +134,11 @@ def chips_row(items, height=dp(22)):
 
 def my_chips(s):
     items = role_chips(s["uid"], s.d.get("role", ""), 0, "")
-    items += [lv_chip("w", wealth_lv(s)), lv_chip("c", charm_lv(s))]
+    items += [vip_badge(vip_lv(s)), lv_chip("w", wealth_lv(s)), lv_chip("c", charm_lv(s))]
     lv = s.svip()
     if lv:
         items.append(Image(source=A + "svip%d.png" % min(8, lv), size_hint=(None, None),
-                           size=(dp(44), dp(22)), fit_mode="contain"))
+                           size=(dp(62), dp(22)), fit_mode="contain"))
     if s.d.get("family"):
         items.append(chip(s.d["family"][:10], (0.20, 0.50, 0.80)))
     return items
@@ -177,8 +193,9 @@ def user_card(name, uid="", svip=0, room=None, seat=None):
         fb.text = "Unfollow" if on else "Follow"
 
     if not me:
-        fb = u.Btn("Unfollow" if uid in s.d.get("following", []) else "Follow", M.C.two, size=12,
-                   height=dp(40))
+        _lbl = ("Unfollow" if uid in s.d.get("following", []) else
+                ("Follow back" if uid in s.d.get("followers_ids", []) else "Follow"))
+        fb = u.Btn(_lbl, M.C.two, size=12, height=dp(40))
         fb.bind(on_release=do_follow)
         acts.add_widget(fb)
         if room is not None and seat is not None:
@@ -218,6 +235,12 @@ def user_card(name, uid="", svip=0, room=None, seat=None):
         box.add_widget(more)
         mv.height = dp(290)
     mv.add_widget(box)
+
+    def _second_tap(w, t):
+        if t.is_double_tap and box.collide_point(*t.pos):
+            open_full()
+            return True
+    box.bind(on_touch_down=_second_tap)
     mv.open()
     if uid:
         copy_id(uid)

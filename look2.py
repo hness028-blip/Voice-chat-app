@@ -611,6 +611,11 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
                             size_hint_x=None, width=dp(26)))
     except Exception:
         pass
+    try:
+        import look5 as _l5
+        b1.add_widget(_l5.vip_badge(_l5.vip_lv(s) if me else max(1, min(8, level_of(exp) // 10 + 1)), dp(24)))
+    except Exception:
+        pass
     b1.add_widget(pill("Lv.%d" % level_of(exp), (0.45, 0.30, 0.05), text_color=GOLD))
     b1.add_widget(pill("W %d" % max(1, level_of(exp) // 2), (0.15, 0.30, 0.65)))
     b1.add_widget(pill("C %d" % max(1, level_of(s.d.get("received", 0) if me else exp)),
