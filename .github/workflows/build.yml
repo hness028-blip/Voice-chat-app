@@ -58,7 +58,10 @@ jobs:
           fi
 
       - name: Stamp build number into the app (for the in-app updater)
-        run: echo '{"build": ${{ github.run_number }}}' > build_no.json
+        env:
+          RUN_NO: ${{ github.run_number }}
+        run: |
+          printf '{"build": %s}\n' "$RUN_NO" > build_no.json
 
       - name: Build APK
         run: yes | buildozer -v android debug
