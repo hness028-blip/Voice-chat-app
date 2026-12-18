@@ -93,6 +93,11 @@ SVGA_OF = {
     "fx_jet": "jet_entry", "fx_jet_emerald": "emerald_jet_entry",
     "fx_crown": "gift_crown", "fx_rubycrown": "ruby_crown_gift",
 }
+# every sheet effect also has its own smooth 30 fps SVGA (svga/fx_*.svga, tools/sheet_to_svga.py)
+for _n in ["fx_car_black", "fx_car_emerald", "fx_car_gold", "fx_car_pink", "fx_car_ruby", "fx_car_sapphire",
+           "fx_car_silver", "fx_chariot_gold", "fx_chariot_rose", "fx_chariot_sapphire", "fx_chariot_silver",
+           "fx_chest", "fx_hearts", "fx_lion", "fx_lion_ice"]:
+    SVGA_OF.setdefault(_n, _n)
 # SVGA-only effects: which sheet to use until the file is downloaded
 SHEET_OF = {"fx_car_bluedragon": "fx_car_dragon", "fx_car_bluegt": "fx_car_red",
             "fx_yacht_rose": "fx_yacht", "fx_jet_emerald": "fx_jet", "fx_rubycrown": "fx_crown"}

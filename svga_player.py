@@ -39,68 +39,115 @@ def local_path(name):
 
 
 class Movie:
-    def __init__(self, raw):
-        z = zipfile.ZipFile(io.BytesIO(raw))
-        d = json.loads(z.read("movie.spec"))
-        m = d["movie"]
+    """Built in two steps so the app never freezes:
+    1) parse(): unzip + read movie.spec in a background thread,
+    2) textures are made on the main thread a few per frame (no big jank)."""
+
+    def __init__(self, spec, pngs):
+        m = spec["movie"]
         self.w, self.h = m["viewBox"]["width"], m["viewBox"]["height"]
         self.fps = m.get("fps", 20) or 20
         self.frames = m.get("frames", 1) or 1
-        names = set(z.namelist())
         self.tex = {}
-        for k, fn in d.get("images", {}).items():
+        self._pngs = pngs
+        self.sprites = [(s.get("imageKey"), s.get("frames", [])) for s in spec.get("sprites", [])]
+
+    @staticmethod
+    def parse(raw):
+        z = zipfile.ZipFile(io.BytesIO(raw))
+        spec = json.loads(z.read("movie.spec"))
+        names = set(z.namelist())
+        pngs = []
+        for k, fn in spec.get("images", {}).items():
             fn = fn if fn in names else fn + ".png"
             if fn in names:
-                ci = CoreImage(io.BytesIO(z.read(fn)), ext="png", mipmap=True)
-                self.tex[k] = ci.texture
-        self.sprites = [(s.get("imageKey"), s.get("frames", [])) for s in d.get("sprites", [])]
+                pngs.append((k, z.read(fn)))
+        return spec, pngs
+
+    def make_textures(self, done, per_frame=3):
+        def step(dt):
+            n = 0
+            while self._pngs and n < per_frame:
+                k, data = self._pngs.pop()
+                try:
+                    self.tex[k] = CoreImage(io.BytesIO(data), ext="png", mipmap=True).texture
+                except Exception:
+                    traceback.print_exc()
+                n += 1
+            if self._pngs:
+                Clock.schedule_once(step, 0)
+            else:
+                done()
+        step(0)
 
 
-def _ready(name, raw, err=None):
-    cbs = _LOADING.pop(name, [])
-    if raw:
-        try:
-            _MOVIES[name] = Movie(raw)
-        except Exception:
-            traceback.print_exc()
-    for cb in cbs:
+def _fire(name):
+    for cb in _LOADING.pop(name, []):
         try:
             cb(_MOVIES.get(name))
         except Exception:
             traceback.print_exc()
 
 
+def _ready(name, parsed):
+    if not parsed:
+        return _fire(name)
+    try:
+        mv = Movie(*parsed)
+    except Exception:
+        traceback.print_exc()
+        return _fire(name)
+
+    def done():
+        _MOVIES[name] = mv
+        # keep only the last few decoded movies in memory (rest stay on the phone)
+        while len(_MOVIES) > 5:
+            _MOVIES.pop(next(iter(_MOVIES)))
+        _fire(name)
+    mv.make_textures(done)
+
+
+def _download(name):
+    import ssl
+    import urllib.request
+    try:
+        import certifi
+        ctx = ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        ctx = None
+    with urllib.request.urlopen(SERVER + name + ".svga", timeout=25, context=ctx) as r:
+        raw = r.read()
+    tmp = os.path.join(cache_dir(), name + ".part")
+    with open(tmp, "wb") as f:
+        f.write(raw)
+    os.replace(tmp, os.path.join(cache_dir(), name + ".svga"))
+    return raw
+
+
 def get(name, cb):
-    """cb(movie or None). Loads from the app, the phone cache, or our server."""
+    """cb(movie or None). Loads from the app, the phone cache, or our server.
+    All file work happens in a background thread."""
     if name in _MOVIES:
+        _MOVIES[name] = _MOVIES.pop(name)      # most recently used goes last
         return cb(_MOVIES[name])
     if name in _LOADING:
         _LOADING[name].append(cb)
         return
     _LOADING[name] = [cb]
     p = local_path(name)
-    if p:
-        with open(p, "rb") as f:
-            raw = f.read()
-        return _ready(name, raw)
 
     def run():
-        raw = None
+        parsed = None
         try:
-            import ssl
-            import urllib.request
-            try:
-                import certifi
-                ctx = ssl.create_default_context(cafile=certifi.where())
-            except Exception:
-                ctx = None
-            with urllib.request.urlopen(SERVER + name + ".svga", timeout=25, context=ctx) as r:
-                raw = r.read()
-            with open(os.path.join(cache_dir(), name + ".svga"), "wb") as f:
-                f.write(raw)
+            if p:
+                with open(p, "rb") as f:
+                    raw = f.read()
+            else:
+                raw = _download(name)
+            parsed = Movie.parse(raw)
         except Exception as e:
-            print("svga download failed", name, e)
-        Clock.schedule_once(lambda dt: _ready(name, raw))
+            print("svga load failed", name, e)
+        Clock.schedule_once(lambda dt: _ready(name, parsed))
     threading.Thread(target=run, daemon=True).start()
 
 
@@ -108,9 +155,32 @@ def is_ready(name):
     return name in _MOVIES or local_path(name) is not None
 
 
+_PREFETCHING = set()
+
+
 def prefetch(names):
+    """Download files to the phone in the background (one at a time) without
+    decoding them, so the first play starts instantly and memory stays low."""
+    todo = [n for n in names if not is_ready(n) and n not in _PREFETCHING]
+    if not todo:
+        return
+    _PREFETCHING.update(todo)
+
+    def run():
+        for n in todo:
+            try:
+                if local_path(n) is None:
+                    _download(n)
+            except Exception as e:
+                print("svga prefetch failed", n, e)
+            _PREFETCHING.discard(n)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def warm(names):
+    """Decode files that are already on the phone (e.g. when a room opens)."""
     for n in names:
-        if not is_ready(n):
+        if n not in _MOVIES and n not in _LOADING and local_path(n):
             get(n, lambda m: None)
 
 
@@ -154,7 +224,8 @@ class SvgaView(Widget):
             PopMatrix()
         self._layout()
         self._draw()
-        self.ev = Clock.schedule_interval(self._tick, 1.0 / mv.fps)
+        self.t = 0.0
+        self.ev = Clock.schedule_interval(self._tick, 0)   # every screen frame
 
     def _layout(self, *a):
         mv = self.movie
@@ -195,10 +266,13 @@ class SvgaView(Widget):
             if self.ev:
                 self.ev.cancel()
             return False
-        self.i += 1
-        if self.i >= self.movie.frames:
-            self.i = 0
-            self.done_loops += 1
+        # follow real time: smooth at 60 Hz, and skips frames instead of slowing down
+        self.t += min(dt, 0.25)
+        i = int(self.t * self.movie.fps)
+        if i == self.i:
+            return
+        if i >= self.movie.frames:
+            self.done_loops += i // self.movie.frames
             if self.loops and self.done_loops >= self.loops:
                 self.ev.cancel()
                 if self.on_end:
@@ -206,6 +280,9 @@ class SvgaView(Widget):
                 elif self.parent:
                     self.parent.remove_widget(self)
                 return False
+            self.t -= (i // self.movie.frames) * self.movie.frames / float(self.movie.fps)
+            i = i % self.movie.frames
+        self.i = i
         self._draw()
 
     def stop(self):
