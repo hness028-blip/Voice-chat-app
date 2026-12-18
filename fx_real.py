@@ -118,8 +118,9 @@ def play(room, name, wide=True, loops=1, label=None):
         if label:
             from ui import Text
             t = Text(label, 14, (1, 0.95, 0.8), halign="center", size_hint=(None, None),
-                     size=(W * 0.86, dp(28)), pos_hint={"center_x": 0.5, "y": 0},
+                     pos_hint={"center_x": 0.5, "y": 0},
                      outline_width=1, outline_color=(0, 0, 0, 0.85))
+            t.width, t.height = W * 0.86, dp(28)
             layer.add_widget(t)
         fx.add_widget(layer)
         return True
