@@ -27,7 +27,8 @@ DIA = (0.30, 0.55, 0.98)
 
 CARS = [("car1", "Golden Cruiser", "vehicle_1", 2999), ("car2", "Sky Jet", "vehicle_2", 1850),
         ("car3", "Royal Ride", "vehicle_3", 2500), ("car4", "Night Racer", "vehicle_4", 2300),
-        ("car5", "Star Glider", "vehicle_5", 1600), ("car6", "Crown Coach", "vehicle_6", 4100)]
+        ("car5", "Star Glider", "vehicle_5", 1600), ("car6", "Crown Coach", "vehicle_6", 4100),
+        ("car7", "Luxury Yacht", "vehicle_yacht", 5200), ("car8", "Golden Jet", "vehicle_jet", 3600)]
 SEATS = [("emerald", "Emerald Seat", 377), ("ice", "Ice Seat", 377), ("purple", "Lavender Seat", 377),
          ("ruby", "Ruby King Seat", 777)]
 WAVES = [("w_gold", "Golden Star Ring", (1.0, 0.82, 0.30), 777),

@@ -72,6 +72,10 @@ FRAMES = [
     ("p_ice", "Ice Crown", 50000, 0),
     ("p_purple", "Purple Crown", 50000, 0),
     ("p_dragon", "Golden Dragon", 120000, 0),
+    ("blackdragon", "Black Dragon", 150000, 0),
+    ("icephoenix", "Ice Phoenix", 150000, 0),
+    ("emerald2", "Emerald Crown", 90000, 0),
+    ("whitecrown", "White-Gold Crown", 200000, 0),
 ] + [("svip%d" % n, "VIP%d Frame" % n, 0, n) for n in range(1, 9)]   # free for that SVIP level
 
 # Animated (GIF) gifts - only SVIP6 and up can send them
