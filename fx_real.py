@@ -20,7 +20,7 @@ _SHEETS = {}
 GIFT_FX = {
     "rx_hearts": "fx_hearts", "rx_chest": "fx_chest", "rx_lion": "fx_lion",
     "rx_icelion": "fx_lion_ice", "rx_car": "fx_car_gold", "rx_rubycar": "fx_car_ruby",
-    "rx_chariot": "fx_chariot_gold",
+    "rx_chariot": "fx_chariot_gold", "rx_crown": "fx_crown",
 }
 NEW_GIFTS = [
     ("rx_hearts", "Love Burst", 9999, "fx_hearts_icon"),
@@ -30,6 +30,7 @@ NEW_GIFTS = [
     ("rx_lion", "Fire Lion King", 59999, "fx_lion_icon"),
     ("rx_icelion", "Ice Lion King", 59999, "fx_lion_ice_icon"),
     ("rx_chariot", "Royal Chariot", 129999, "fx_chariot_gold_icon"),
+    ("rx_crown", "Diamond Crown", 99999, "fx_crown_icon"),
 ]
 # store cars with a real moving entry: key, name, picture, price per day, sheet
 NEW_CARS = [
@@ -44,8 +45,33 @@ NEW_CARS = [
     ("xchariot_silver", "Silver Pegasus Chariot", "fx_chariot_silver_icon", 6666, "fx_chariot_silver"),
     ("xchariot_rose", "Rose Pegasus Chariot", "fx_chariot_rose_icon", 6666, "fx_chariot_rose"),
     ("xchariot_sapphire", "Sapphire Pegasus Chariot", "fx_chariot_sapphire_icon", 6666, "fx_chariot_sapphire"),
+    ("xcar_dragon", "Dragon Fire Supercar", "fx_car_dragon_icon", 8888, "fx_car_dragon"),
+    ("xcar_red", "Red Grand Tourer", "fx_car_red_icon", 2999, "fx_car_red"),
+    ("xcar_pinkcab", "Pink Dream Cabrio", "fx_car_pinkcab_icon", 3333, "fx_car_pinkcab"),
+    ("xyacht", "Royal Gold Yacht", "fx_yacht_icon", 9999, "fx_yacht"),
+    ("xjet", "Golden Private Jet", "fx_jet_icon", 9999, "fx_jet"),
 ]
 CAR_FX = {c[0]: c[4] for c in NEW_CARS}
+# old store vehicles that now get a real moving entry too
+CAR_FX.update({"car7": "fx_yacht", "car8": "fx_jet"})
+CAR_NAME = {c[0]: c[1] for c in NEW_CARS}
+CAR_NAME.update({"car7": "Luxury Yacht", "car8": "Golden Jet"})
+
+
+def anim(pic):
+    """Animated (zip) version of a badge / nameplate if we have one, else the png."""
+    import os
+    alt = {"badge_shield": "abadge_shield", "badge_flame": "abadge_flame", "badge_diamond": "abadge_diamond",
+           "badge_crown": "abadge_crown", "badge_mic": "abadge_mic", "badge_wealth": "abadge_wealth",
+           "nameplate_leader": "anp_leader", "nameplate_member": "anp_member"}.get(pic, pic)
+    if alt != pic and os.path.exists(A + alt + ".zip"):
+        return A + alt + ".zip"
+    return A + pic + ".png"
+
+
+def id_level_pic(lv):
+    """Animated ID-level medal: low (1-19), mid (20-49), high (50+)."""
+    return A + ("aidlv_high" if lv >= 50 else "aidlv_mid" if lv >= 20 else "aidlv_low") + ".zip"
 NEW_FRAMES = [("pulse_gold", "Royal Pulse Gold", 250000, 0),
               ("pulse_purple", "Royal Pulse Purple", 200000, 0),
               ("pulse_ice", "Royal Pulse Ice", 200000, 0)]
@@ -181,7 +207,7 @@ def install(main):
             s = store5.S()
             key = s.d.get("car", "")
             if key in CAR_FX and store5.owned(key):
-                nm = next(c[1] for c in NEW_CARS if c[0] == key)
+                nm = CAR_NAME.get(key, "a car")
                 return play(room, CAR_FX[key], label="[b]%s[/b] arrived in %s" % (s["name"], nm))
             return old_show(room)
         store5.car_show = car_show

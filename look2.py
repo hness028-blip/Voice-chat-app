@@ -599,6 +599,12 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     b1 = BoxLayout(size_hint_y=None, height=dp(24), spacing=dp(6))
     if sv_lv:
         b1.add_widget(pill("SVIP%d" % sv_lv, (0.65, 0.08, 0.12), text_color=GOLD))
+    try:
+        import fx_real
+        b1.add_widget(Image(source=fx_real.id_level_pic(level_of(exp)), anim_delay=0.1,
+                            size_hint_x=None, width=dp(26)))
+    except Exception:
+        pass
     b1.add_widget(pill("Lv.%d" % level_of(exp), (0.45, 0.30, 0.05), text_color=GOLD))
     b1.add_widget(pill("W %d" % max(1, level_of(exp) // 2), (0.15, 0.30, 0.65)))
     b1.add_widget(pill("C %d" % max(1, level_of(s.d.get("received", 0) if me else exp)),
@@ -645,8 +651,9 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     nr.height = dp(44)
     for t_, c_ in plates:
         if t_ in ("Family Leader", "Family Member"):
-            p_ = Image(source=A + ("nameplate_leader.png" if t_ == "Family Leader" else "nameplate_member.png"),
-                       size_hint_x=None, width=dp(140))
+            import fx_real
+            p_ = Image(source=fx_real.anim("nameplate_leader" if t_ == "Family Leader" else "nameplate_member"),
+                       size_hint_x=None, width=dp(150), anim_delay=0.1)
         else:
             p_ = pill(t_, c_, size=14, text_color=GOLD)
             p_.height = dp(28)
@@ -668,7 +675,8 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     lvl = level_of(exp)
     for pic, need in (("badge_mic", 1), ("badge_flame", 3), ("badge_diamond", 5), ("badge_shield", 8),
                       ("badge_wealth", 12), ("badge_crown", 20)):
-        im = Image(source=A + pic + ".png")
+        import fx_real
+        im = Image(source=fx_real.anim(pic), anim_delay=0.1)
         im.opacity = 1 if lvl >= need or (me and str(s["uid"]) == "143") else 0.25
         bg_.add_widget(im)
     bdc.height = dp(300)
