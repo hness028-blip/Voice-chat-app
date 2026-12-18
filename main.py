@@ -1964,6 +1964,13 @@ except Exception:
     import traceback as _tb4
     print(_tb4.format_exc())
 
+try:
+    import store5  # noqa: E402  (Wallet Gold/Diamond, Store, Bag, Levels, Settings)
+    store5.install(sys.modules[__name__])
+except Exception:
+    import traceback as _tb5
+    print(_tb5.format_exc())
+
 if __name__ == "__main__":
     try:
         VoiceChatApp().run()

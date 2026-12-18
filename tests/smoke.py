@@ -146,10 +146,10 @@ def run_all(dt):
         seq.append(("shot2 " + nm, lambda nm=nm: shot("game_" + nm + "_after"), 0.3))
         seq.append(("bet again " + nm, lambda: [press_all(m) for m in modals()], 15.0))
         seq.append(("close " + nm, close_modals, 0.5))
-    for pg in ("svip", "wallet", "tasks", "frames", "custom", "owner"):
+    for pg in ("svip", "wallet", "tasks", "frames", "custom", "owner", "store", "bag", "levels", "settings"):
         seq.append(("page " + pg, lambda p=pg: a.open_named(p), 0.8))
         seq.append(("shot page " + pg, lambda p=pg: shot("page_" + p), 0.2))
-        seq.append(("press page " + pg, lambda: press_all(a.sm.current_screen, skip=("<", "x", "Buy", "Recharge")), 1.0))
+        seq.append(("press page " + pg, lambda: press_all(a.sm.current_screen, skip=("<", "x", "Buy", "Recharge", "Delete", "Clean")), 1.0))
         seq.append(("close page " + pg, close_modals, 0.3))
     seq.append(("back home", lambda: a.go("home", "right"), 0.5))
     seq.append(("enter room", lambda: a.enter_room("Test Room", "123", 15), 1.5))

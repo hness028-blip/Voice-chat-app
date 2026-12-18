@@ -558,7 +558,7 @@ class MeTab(BoxLayout):
             cards.add_widget(c)
         col.add_widget(cards)
         # menu grid
-        g = GridLayout(cols=4, spacing=dp(8), size_hint_y=None, height=dp(3 * 96))
+        g = GridLayout(cols=4, spacing=dp(8), size_hint_y=None, height=dp(4 * 96))
         items = [("rw_star", "Rewards", lambda: open_rewards("daily")),
                  ("crown_lb", "Leaderboard", lambda: open_rewards("leaderboard")),
                  ("ach_king", "Badges", lambda: open_rewards("badges")),
@@ -570,7 +570,11 @@ class MeTab(BoxLayout):
                  ("rw_gems", "History", lambda: open_rewards("history")),
                  ("ic_edit", "Edit profile", lambda: edit_profile()),
                  ("ic_wall", "Customize", lambda: a.open_named("custom")),
-                 ("svip1", "SVIP", lambda: a.open_named("svip"))]
+                 ("svip1", "SVIP", lambda: a.open_named("svip")),
+                 ("vehicle_1", "Store", lambda: a.open_named("store")),
+                 ("rw_chest", "My Bag", lambda: a.open_named("bag")),
+                 ("badge_crown", "Levels", lambda: a.open_named("levels")),
+                 ("ic_edit", "Settings", lambda: a.open_named("settings"))]
         for pic, nm, fn in items:
             src = A + pic + ".png"
             if pic == "crown_lb":
