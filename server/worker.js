@@ -76,6 +76,7 @@ export default {
         blocked: !!u.blocked, reason: u.reason || "", add_coins: add, take_coins: take,
         settings: { win_rate: s.win_rate, lucky_backup: s.lucky_backup },
         app_off: !!s.app_off, notice: s.notice || "", name_denied: denied, name: nm,
+        role: u.role || "",
       });
     }
 
@@ -116,7 +117,7 @@ export default {
         await env.VC_KV.put("user:" + uid, JSON.stringify(u));
       }
       return json({
-        found: true, uid, name: u.name || "", svip: u.svip || 0, bio: u.bio || "",
+        found: true, uid, name: u.name || "", svip: u.svip || 0, bio: u.bio || "", role: u.role || "",
         gender: u.gender || "", country: u.country || "", level: u.level || 0,
         followers: fol.keys.length, following: fing.keys.length, visitors: u.visitors || 0,
         online: Date.now() - (u.last || 0) < 60000,
@@ -185,7 +186,7 @@ export default {
       const out = {};
       for (const id of (body.uids || []).slice(0, 40)) {
         const u = await env.VC_KV.get("user:" + String(id), "json");
-        out[id] = u ? { name: u.name || "", svip: u.svip || 0 } : { name: "", svip: 0 };
+        out[id] = u ? { name: u.name || "", svip: u.svip || 0, role: u.role || "" } : { name: "", svip: 0, role: "" };
       }
       return json(out);
     }
@@ -219,6 +220,13 @@ export default {
         } while (cursor && out.length < 500);
         out.sort((a, b) => (b.last || 0) - (a.last || 0));
         return json(out);
+      }
+      if (what === "set_role") {          // CS, Manager, Reseller, Admin, Agency, Host or "" (remove)
+        const key = "user:" + String(body.uid || "").slice(0, 20);
+        const u = (await env.VC_KV.get(key, "json")) || { created: Date.now() };
+        u.role = String(body.role || "").slice(0, 20);
+        await env.VC_KV.put(key, JSON.stringify(u));
+        return json({ ok: true, role: u.role });
       }
       if (what === "claim_owner") {
         await env.VC_KV.put("owner", String(body.uid || ""));

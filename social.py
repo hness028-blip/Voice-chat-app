@@ -374,7 +374,11 @@ def user_profile(uid, name=None):
             note.text = "Server could not find this ID (or no internet)."
         else:
             lv = r.get("svip", 0)
-            nm.text = "[b]%s[/b]%s" % (r.get("name") or "User", ("  [color=ffd36a]SVIP%d[/color]" % lv) if lv else "")
+            rl = r.get("role", "")
+            if str(uid) == "143":
+                rl = "OWNER  CEO"
+            nm.text = "[b]%s[/b]%s%s" % (r.get("name") or "User", ("  [color=ffd36a]SVIP%d[/color]" % lv) if lv else "",
+                                         ("  [color=ff5a5a][b]%s[/b][/color]" % rl) if rl else "")
             bio.text = r.get("bio", "") or ("Online now" if r.get("online") else "")
             idl.text = "ID %s   %s   %s" % (uid, r.get("country", ""), r.get("gender", ""))
         counts.clear_widgets()
@@ -510,8 +514,17 @@ class MeTab(BoxLayout):
             ulv = level_info(s)[0]
         except Exception:
             ulv = 1
-        for txt, col_ in (("Lv.%d" % ulv, (0.40, 0.25, 0.90)), (("SVIP%d" % lv) if lv else "", (0.85, 0.20, 0.45)),
-                          (s["family"][:8] if s["family"] else "", (0.25, 0.55, 0.85))):
+        tags = []
+        if str(s["uid"]) == "143":
+            tags = [("OWNER", (0.80, 0.08, 0.08)), ("CEO", (0.85, 0.60, 0.05))]
+        elif s.d.get("role"):
+            try:
+                from look2 import role_tag
+                tags = [role_tag(s.d["role"])]
+            except Exception:
+                tags = [(s.d["role"], (0.4, 0.4, 0.5))]
+        for txt, col_ in tags + [("Lv.%d" % ulv, (0.40, 0.25, 0.90)), (("SVIP%d" % lv) if lv else "", (0.85, 0.20, 0.45)),
+                          (s["family"][:8] if s["family"] else "", (0.25, 0.55, 0.85))]:
             if txt:
                 p = Text("[b]%s[/b]" % txt, 11, halign="center", wrap=False, size_hint_x=None,
                          width=dp(60))

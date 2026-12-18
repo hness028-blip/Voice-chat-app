@@ -1334,7 +1334,23 @@ def build_owner(col):
         b.bind(on_release=lambda *a, fn=fn: fn())
         row.add_widget(b)
     card.add_widget(row)
+    # roles: the tag shown with that ID everywhere (CS, Manager, Reseller ...)
+    card.add_widget(Text("[b]Give a role to this ID[/b]", 13, size_hint_y=None, height=dp(22)))
+    rg = GridLayout(cols=4, spacing=dp(6), size_hint_y=None, height=dp(96))
+    for rl in ("CS", "Manager", "Reseller", "Admin", "Agency", "Host", "BD", "None"):
+        rb = Btn(rl, (0.55, 0.15, 0.20) if rl != "None" else C.soft, size=12, height=dp(42))
+        rb.bind(on_release=lambda *a, rl=rl: set_role("" if rl == "None" else rl))
+        rg.add_widget(rb)
+    card.add_widget(rg)
+    card.height = card.height + dp(124)
     col.add_widget(card)
+
+    def set_role(rl):
+        if not uid.text.strip():
+            return toast("Enter ID", C.red)
+        _bg_call(lambda: s.admin_call("set_role", {"uid": uid.text.strip(), "role": rl}),
+                 lambda r, e: toast(e or ("ID %s is now %s" % (uid.text, rl or "a normal user")),
+                                    C.red if e else C.mint))
 
     def send_coins(n):
         try:

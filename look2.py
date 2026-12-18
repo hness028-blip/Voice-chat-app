@@ -480,9 +480,20 @@ TEAL2 = (0.06, 0.24, 0.27)
 def roles(store, me):
     """Role badges like the big apps. The owner (ID 143) holds them all."""
     if me and str(store["uid"]) == "143":
-        return [("Owner", (0.70, 0.08, 0.08)), ("Agency", (0.55, 0.10, 0.12)),
-                ("BD", (0.60, 0.20, 0.05)), ("Seller", (0.75, 0.35, 0.05))]
-    return list(store.d.get("roles", [])) if me else []
+        return [("OWNER", (0.80, 0.08, 0.08)), ("CEO", (0.85, 0.60, 0.05)), ("Official", (0.10, 0.45, 0.85)),
+                ("Agency", (0.55, 0.10, 0.12)), ("BD", (0.60, 0.20, 0.05)), ("Seller", (0.75, 0.35, 0.05))]
+    if me and store.d.get("role"):
+        return [role_tag(store.d["role"])]
+    return []
+
+
+ROLE_COL = {"CS": (0.10, 0.60, 0.45), "Manager": (0.45, 0.20, 0.80), "Reseller": (0.85, 0.45, 0.05),
+            "Admin": (0.80, 0.10, 0.30), "Agency": (0.55, 0.10, 0.12), "Host": (0.90, 0.25, 0.55),
+            "BD": (0.60, 0.20, 0.05)}
+
+
+def role_tag(rl):
+    return (rl, ROLE_COL.get(rl, (0.4, 0.4, 0.5)))
 
 
 def section_card(title):

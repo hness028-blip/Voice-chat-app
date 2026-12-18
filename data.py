@@ -196,6 +196,9 @@ class Store:
             return None
         if r and isinstance(r.get("settings"), dict):
             self.admin.update(r["settings"])
+        if r and "role" in r and r.get("role", "") != self.d.get("role", ""):
+            self.d["role"] = r.get("role", "")
+            self.save()
         return r
 
     # ----- follow + messages (no follow = only 1 message to that person) -----
