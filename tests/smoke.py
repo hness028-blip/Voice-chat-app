@@ -175,6 +175,11 @@ def run_all(dt):
                    ("svip", lambda: look2.open_svip_page()),
                    ("svip8", lambda: look2.open_svip_page(8)),
                    ("win_banner", lambda: look2.win_banner("Bounty Football", 45000)),
+                   ("my_profile", lambda: __import__("look5").my_profile_page()),
+                   ("visitors", lambda: __import__("look5").visitors_page()),
+                   ("room_themes", lambda: __import__("look5").themes_picker(a.room)),
+                   ("user_card_owner", lambda: __import__("look5").user_card("ShutUp", "143", 8)),
+                   ("gift_fx", lambda: a.room.play_gift("gift_rose", 3, 2000, 500)),
                    ("emoji_panel", lambda: __import__("look4").open_emojis(a.room)),
                    ("emoji_on_photo", lambda: (a.room.my_seat or a.room.seats[3]).show_emoji("emo_vw_love")),
                    ("fly_kiss", lambda: __import__("look4").fly(a.room, a.room.my_seat or a.room.seats[3], "emo_vw_kiss", "emo_vw_heart"))):

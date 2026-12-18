@@ -1,0 +1,800 @@
+# Look 5: cleaner profile and room details.
+#   - Me tab: compact header (photo + frame, name, ID + copy, one row of small chips),
+#     Friends / Following / Followers / Visitors (+new), Balance and SVIP cards, and a
+#     clean list with icons and arrows. Small, even fonts.
+#   - Tap on someone (seat, people list) -> small card at the bottom first (photo, name,
+#     ID copied, levels, SVIP, roles, Follow / Gift / Message / Full profile).
+#   - Tap on Room:ID -> ID copied.
+#   - My profile page with Edit, "Laga hua" (what I am wearing, days left, tap to see it)
+#     and what I own but don't wear, with "Lagao".
+#   - Visitors list with date + time, newest first, new ones counted.
+#   - Room themes picker in the room Menu; every entry also writes a chat line.
+#   - Owner (ID 143): OWNER + CEO + Official everywhere.
+import time
+import traceback
+
+from kivy.animation import Animation
+from kivy.clock import Clock
+from kivy.core.window import Window
+from kivy.metrics import dp
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.image import Image
+from kivy.uix.modalview import ModalView
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.widget import Widget
+
+from look2 import Tap
+
+M = None
+A = "assets/"
+OWNER_ID = "143"
+GOLD = (1.0, 0.80, 0.32)
+
+
+def S():
+    return M.app().store
+
+
+def ui():
+    import ui as _ui
+    return _ui
+
+
+def copy_id(uid, what="ID"):
+    try:
+        from kivy.core.clipboard import Clipboard
+        Clipboard.copy(str(uid))
+    except Exception:
+        pass
+    M.toast("%s %s copied" % (what, uid), M.C.mint)
+
+
+def is_owner_id(uid):
+    return str(uid) == OWNER_ID
+
+
+def wealth_lv(s):
+    try:
+        import store5
+        return store5.level_of(s.d.get("sent", 0))
+    except Exception:
+        return 1
+
+
+def charm_lv(s):
+    try:
+        import store5
+        return store5.level_of(s.d.get("received", 0))
+    except Exception:
+        return 1
+
+
+# ---------------------------------------------------------------- small chips
+def chip(text, color, size=10, text_color=(1, 1, 1)):
+    import look2
+    return look2.pill(text, color, size=size, text_color=text_color)
+
+
+def lv_chip(kind, lv):
+    """Wealth / Charm level: small, readable pill with the tier icon."""
+    u = ui()
+    try:
+        import store5
+        colr, pic = store5.tier(lv)
+    except Exception:
+        colr, pic = ((0.4, 0.3, 0.9), "rw_star")
+    p = BoxLayout(size_hint=(None, None), size=(dp(52), dp(20)), padding=(dp(2), 0), spacing=dp(1))
+    u.round_bg(p, colr, dp(10))
+    p.add_widget(Image(source=A + pic + ".png", size_hint_x=None, width=dp(16)))
+    p.add_widget(u.Text("[b]%d[/b]" % lv, 10, (1, 1, 1), halign="center", wrap=False))
+    return p
+
+
+def role_chips(uid, role="", svip=0, family=""):
+    out = []
+    if is_owner_id(uid):
+        out += [chip("OWNER", (0.80, 0.08, 0.08)), chip("CEO", (0.85, 0.58, 0.05)),
+                chip("Official", (0.10, 0.45, 0.85))]
+    elif role:
+        out.append(chip(role, (0.35, 0.30, 0.65)))
+    if svip:
+        im = Image(source=A + "svip%d.png" % max(1, min(8, int(svip))), size_hint=(None, None),
+                   size=(dp(44), dp(22)), fit_mode="contain")
+        out.append(im)
+    if family:
+        out.append(chip(family[:10], (0.20, 0.50, 0.80)))
+    return out
+
+
+def chips_row(items, height=dp(22)):
+    row = BoxLayout(size_hint_y=None, height=height, spacing=dp(4))
+    for w in items:
+        row.add_widget(w)
+    row.add_widget(Widget())
+    return row
+
+
+def my_chips(s):
+    items = role_chips(s["uid"], s.d.get("role", ""), 0, "")
+    items += [lv_chip("w", wealth_lv(s)), lv_chip("c", charm_lv(s))]
+    lv = s.svip()
+    if lv:
+        items.append(Image(source=A + "svip%d.png" % min(8, lv), size_hint=(None, None),
+                           size=(dp(44), dp(22)), fit_mode="contain"))
+    if s.d.get("family"):
+        items.append(chip(s.d["family"][:10], (0.20, 0.50, 0.80)))
+    return items
+
+
+# ---------------------------------------------------------------- bottom user card
+def user_card(name, uid="", svip=0, room=None, seat=None):
+    """First step: a small card at the bottom. Full profile only on the second tap."""
+    u = ui()
+    s = S()
+    uid = str(uid or "")
+    me = uid and uid == str(s["uid"])
+    mv = ModalView(size_hint=(1, None), height=dp(250), pos_hint={"x": 0, "y": 0},
+                   background="", background_color=(0, 0, 0, 0.35))
+    box = BoxLayout(orientation="vertical", padding=(dp(16), dp(12)), spacing=dp(8))
+    u.round_bg(box, M.C.panel, dp(22))
+    top = BoxLayout(size_hint_y=None, height=dp(78), spacing=dp(12))
+    av = Image(source=A + (s.d.get("avatar", "avatar.png") if me else "avatar.png"),
+               size_hint=(None, None), size=(dp(70), dp(70)), fit_mode="cover")
+    try:
+        from look4 import make_round
+        make_round(av)
+    except Exception:
+        pass
+    top.add_widget(av)
+    info = BoxLayout(orientation="vertical", spacing=dp(2))
+    info.add_widget(u.Text("[b]%s[/b]" % (name or "User"), 16, wrap=False, shorten=True,
+                           size_hint_y=None, height=dp(24)))
+    idrow = BoxLayout(size_hint_y=None, height=dp(22), spacing=dp(6))
+    idl = u.Text("ID %s" % (uid or "-"), 12, M.C.sub, wrap=False, size_hint_x=None, width=dp(110))
+    idrow.add_widget(idl)
+    if uid:
+        cp = u.Btn("Copy", M.C.soft, size=10, size_hint=(None, None), width=dp(52), height=dp(22),
+                   radius=dp(11))
+        cp.bind(on_release=lambda *a: copy_id(uid))
+        idrow.add_widget(cp)
+    idrow.add_widget(Widget())
+    info.add_widget(idrow)
+    tags = role_chips(uid, "", svip, "")
+    if me:
+        tags = my_chips(s)
+    info.add_widget(chips_row(tags))
+    top.add_widget(info)
+    box.add_widget(top)
+    acts = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(8))
+
+    def do_follow(*a):
+        on = uid not in s.d.get("following", [])
+        M._bg_call(lambda: s.follow(uid, on),
+                   lambda r, e: M.toast(("Following" if on else "Unfollowed") if (r and r.get("ok"))
+                                        else "Not done - check internet", M.C.mint if r else M.C.red))
+        fb.text = "Unfollow" if on else "Follow"
+
+    if not me:
+        fb = u.Btn("Unfollow" if uid in s.d.get("following", []) else "Follow", M.C.two, size=12,
+                   height=dp(40))
+        fb.bind(on_release=do_follow)
+        acts.add_widget(fb)
+        if room is not None and seat is not None:
+            g = u.Btn("Gift", M.C.main, size=12, height=dp(40))
+            g.bind(on_release=lambda *a: (mv.dismiss(), room.open_gifts(seat)))
+            acts.add_widget(g)
+        if uid:
+            m = u.Btn("Message", M.C.soft, size=12, height=dp(40))
+            m.bind(on_release=lambda *a: (mv.dismiss(), __import__("chat_tab").open_thread(uid, name)))
+            acts.add_widget(m)
+    full = u.Btn("Full profile", (0.25, 0.20, 0.45), size=12, height=dp(40))
+
+    def open_full(*a):
+        mv.dismiss()
+        if me:
+            my_profile_page()
+        elif uid.isdigit():
+            M.social.user_profile(uid, name)          # also records my visit on the server
+        else:
+            import look2
+            look2.open_profile_page(name, uid or None, seat, room)
+    full.bind(on_release=open_full)
+    acts.add_widget(full)
+    box.add_widget(acts)
+    if room is not None and seat is not None and not me:
+        more = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(8))
+        try:
+            if room.is_owner():
+                k = u.Btn("Remove from mic", M.C.soft, size=11, height=dp(32))
+                k.bind(on_release=lambda *a: (mv.dismiss(), room.remove_from_mic(seat)))
+                more.add_widget(k)
+        except Exception:
+            pass
+        r = u.Btn("Report", (0.45, 0.15, 0.20), size=11, height=dp(32))
+        r.bind(on_release=lambda *a: (mv.dismiss(), room.report_user(seat)))
+        more.add_widget(r)
+        box.add_widget(more)
+        mv.height = dp(290)
+    mv.add_widget(box)
+    mv.open()
+    if uid:
+        copy_id(uid)
+
+
+# ---------------------------------------------------------------- my profile page
+def _section(title):
+    u = ui()
+    return u.Text("[b]%s[/b]" % title, 14, size_hint_y=None, height=dp(26))
+
+
+def preview(pic, kind):
+    """Plays the item so you can see it: cars slide in, frames/badges pop and turn."""
+    W, H = Window.size
+    mv = ModalView(size_hint=(1, 1), background="", background_color=(0, 0, 0, 0.6))
+    fl = FloatLayout()
+    big = kind in ("car", "entry")
+    im = Image(source=A + pic + ".png", size_hint=(None, None),
+               size=(W * 0.8, W * 0.5) if big else (W * 0.55, W * 0.55), fit_mode="contain", opacity=0)
+    fl.add_widget(im)
+    mv.add_widget(fl)
+    mv.bind(on_touch_down=lambda *a: mv.dismiss())
+    mv.open()
+    if big:
+        im.pos = (W, H / 2 - im.height / 2)
+        a = Animation(opacity=1, x=(W - im.width) / 2, d=0.8, t="out_back") + Animation(d=1.4) + \
+            Animation(x=-W, d=0.7, t="in_cubic")
+    else:
+        im.center = (W / 2, H / 2)
+        s0 = im.size
+        im.size = (s0[0] * 0.2, s0[1] * 0.2)
+        im.center = (W / 2, H / 2)
+        a = Animation(opacity=1, size=s0, center=(W / 2, H / 2), d=0.6, t="out_back") + \
+            Animation(size=(s0[0] * 1.06, s0[1] * 1.06), center=(W / 2, H / 2), d=0.5) + \
+            Animation(size=s0, center=(W / 2, H / 2), d=0.5) + Animation(d=0.6)
+    a.bind(on_complete=lambda *x: mv.dismiss())
+    a.start(im)
+
+
+def worn_items(s):
+    """(title, name, picture, kind, key) of what I am wearing now."""
+    out = []
+    try:
+        import store5
+        lv = s.svip()
+        fr = s.d.get("frame", "")
+        if fr:
+            nm = next((f[1] for f in M.FRAMES if f[0] == fr), fr)
+            out.append(("Frame", nm, "frame_" + fr, "frame", "frame_" + fr))
+        car = s.d.get("car", "")
+        c = next((x for x in store5.CARS if x[0] == car), None)
+        if c:
+            out.append(("Entry vehicle", c[1], c[2], "car", car))
+        elif lv:
+            out.append(("Entry vehicle", "SVIP%d car" % lv, "vehicle_%d" % min(lv, 6), "car", ""))
+        if lv:
+            out.append(("Entry banner", "SVIP%d banner" % lv, "entry_svip%d" % lv, "entry", ""))
+        sk = s.d.get("seat_skin", "gold")
+        sn = next((x[1] for x in store5.SEATS if x[0] == sk), sk.title() + " seat")
+        out.append(("Seat style", sn, "seatskin_%s_on" % sk, "seat", "seat_" + sk))
+        wv = s.d.get("mic_wave", "")
+        w = next((x for x in store5.WAVES if x[0] == wv), None)
+        if w:
+            out.append(("Mic wave", w[1], "ring_wave", "wave", wv))
+        if lv:
+            out.append(("Chat bubble", "SVIP%d bubble" % lv, "bubble_svip%d" % lv, "bubble", ""))
+            out.append(("Badge", "SVIP%d" % lv, "svip%d" % lv, "badge", ""))
+    except Exception:
+        traceback.print_exc()
+    return out
+
+
+def owned_not_worn(s):
+    out = []
+    try:
+        import store5
+        worn = {s.d.get("car", ""), "frame_" + s.d.get("frame", ""), "seat_" + s.d.get("seat_skin", ""),
+                s.d.get("mic_wave", "")}
+        names = {k: (nm, pic, "car") for k, nm, pic, pd in store5.CARS}
+        names.update({"frame_" + f[0]: (f[1], "frame_" + f[0], "frame") for f in M.FRAMES})
+        names.update({"seat_" + k: (nm, "seatskin_%s_on" % k, "seat") for k, nm, pd in store5.SEATS})
+        names.update({k: (nm, "ring_wave", "wave") for k, nm, c, pd in store5.WAVES})
+        for key in list(store5.bag().keys()):
+            if key in names and store5.owned(key) and key not in worn:
+                nm, pic, kind = names[key]
+                out.append((nm, pic, kind, key))
+        for fid in s.d.get("frames_owned", []):
+            key = "frame_" + fid
+            if key not in worn and key in names and not any(o[3] == key for o in out):
+                nm, pic, kind = names[key]
+                out.append((nm, pic, kind, key))
+    except Exception:
+        traceback.print_exc()
+    return out
+
+
+def days_text(key):
+    try:
+        import store5
+        d = store5.days_left(key) if key else 0
+        return ("%d din baqi" % d) if d else "Hamesha"
+    except Exception:
+        return ""
+
+
+def my_profile_page():
+    u = ui()
+    s = S()
+    mv = ModalView(size_hint=(1, 1), background="", background_color=(0, 0, 0, 1), auto_dismiss=False)
+    root = BoxLayout(orientation="vertical")
+    u.round_bg(root, M.C.bg, 0)
+    head = BoxLayout(size_hint_y=None, height=dp(48), padding=(dp(8), dp(6)), spacing=dp(8))
+    bk = u.Btn("<", M.C.soft, size=16, size_hint=(None, None), width=dp(40), height=dp(36))
+    bk.bind(on_release=lambda *a: mv.dismiss())
+    head.add_widget(bk)
+    head.add_widget(u.Text("[b]My profile[/b]", 16))
+    ed = u.Btn("Edit", M.C.two, size=12, size_hint=(None, None), width=dp(70), height=dp(34))
+    ed.bind(on_release=lambda *a: (mv.dismiss(), M.social.edit_profile()))
+    head.add_widget(ed)
+    root.add_widget(head)
+    col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10), padding=(dp(12), dp(4), dp(12), dp(20)))
+    col.bind(minimum_height=col.setter("height"))
+    # header as others see it
+    card = BoxLayout(size_hint_y=None, height=dp(124), padding=dp(10), spacing=dp(12))
+    u.round_bg(card, M.C.card, dp(18))
+    card.add_widget(M.social.avatar_widget(dp(100), s))
+    inf = BoxLayout(orientation="vertical", spacing=dp(3))
+    inf.add_widget(u.Text("[b]%s[/b]" % s["name"], 17, wrap=False, shorten=True, size_hint_y=None, height=dp(26)))
+    idr = BoxLayout(size_hint_y=None, height=dp(22), spacing=dp(6))
+    idr.add_widget(u.Text("ID %s   %s" % (s["uid"], s.d.get("country", "")), 12, M.C.sub, wrap=False,
+                          size_hint_x=None, width=dp(120)))
+    cp = u.Btn("Copy", M.C.soft, size=10, size_hint=(None, None), width=dp(50), height=dp(22), radius=dp(11))
+    cp.bind(on_release=lambda *a: copy_id(s["uid"]))
+    idr.add_widget(cp)
+    idr.add_widget(Widget())
+    inf.add_widget(idr)
+    inf.add_widget(chips_row(my_chips(s)))
+    inf.add_widget(u.Text(s.d.get("bio", "") or "No bio yet", 11, M.C.sub, size_hint_y=None, height=dp(30)))
+    card.add_widget(inf)
+    col.add_widget(card)
+    # worn now
+    col.add_widget(_section("Laga hua (Equipped)"))
+    g = GridLayout(cols=3, spacing=dp(8), size_hint_y=None)
+    g.bind(minimum_height=g.setter("height"))
+    for title, nm, pic, kind, key in worn_items(s):
+        t = Tap(orientation="vertical", size_hint_y=None, height=dp(124), padding=dp(6), spacing=dp(2))
+        u.round_bg(t, M.C.card, dp(14))
+        t.add_widget(u.Text(title, 10, M.C.sub, halign="center", wrap=False, size_hint_y=None, height=dp(14)))
+        t.add_widget(Image(source=A + pic + ".png", fit_mode="contain"))
+        t.add_widget(u.Text("[b]%s[/b]" % nm, 10, halign="center", wrap=False, shorten=True,
+                            size_hint_y=None, height=dp(14)))
+        t.add_widget(u.Text(days_text(key), 9, GOLD, halign="center", wrap=False, size_hint_y=None, height=dp(12)))
+        t.bind(on_release=lambda *x, pic=pic, kind=kind: preview(pic, kind))
+        g.add_widget(t)
+    col.add_widget(g)
+    col.add_widget(u.Text("Tap any item to see it play.", 10, M.C.sub, size_hint_y=None, height=dp(16)))
+    # owned, not worn
+    rest = owned_not_worn(s)
+    col.add_widget(_section("Mere paas hain (not worn)"))
+    if not rest:
+        col.add_widget(u.Text("Nothing else yet - visit the Store.", 12, M.C.sub, size_hint_y=None, height=dp(22)))
+    for nm, pic, kind, key in rest:
+        r = BoxLayout(size_hint_y=None, height=dp(60), padding=(dp(10), dp(6)), spacing=dp(10))
+        u.round_bg(r, M.C.card, dp(14))
+        imt = Tap(size_hint_x=None, width=dp(50))
+        imt.add_widget(Image(source=A + pic + ".png"))
+        imt.bind(on_release=lambda *x, pic=pic, kind=kind: preview(pic, kind))
+        r.add_widget(imt)
+        r.add_widget(u.Text("[b]%s[/b]\n[size=10sp]%s[/size]" % (nm, days_text(key)), 12))
+        b = u.Btn("Lagao", M.C.main, size=12, size_hint=(None, None), width=dp(76), height=dp(36))
+
+        def wear(*a, key=key, kind=kind):
+            import store5
+            store5.equip(key, kind)
+            mv.dismiss()
+            M.toast("Laga diya", M.C.mint)
+            Clock.schedule_once(lambda dt: my_profile_page(), 0.2)
+        b.bind(on_release=wear)
+        r.add_widget(b)
+        col.add_widget(r)
+    # visitors
+    col.add_widget(_section("Visitors"))
+    vl = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
+    vl.bind(minimum_height=vl.setter("height"))
+    col.add_widget(vl)
+    fill_visitors(vl, limit=5, more=True)
+    sv = ScrollView(do_scroll_x=False, bar_width=0)
+    sv.add_widget(col)
+    root.add_widget(sv)
+    mv.add_widget(root)
+    mv.open()
+
+
+# ---------------------------------------------------------------- visitors
+def ago(t):
+    d = max(0, time.time() - t / 1000.0)
+    if d < 60:
+        return "abhi"
+    if d < 3600:
+        return "%d min pehle" % (d // 60)
+    if d < 86400:
+        return "%d ghante pehle" % (d // 3600)
+    return "%d din pehle" % (d // 86400)
+
+
+def when(t):
+    try:
+        return time.strftime("%d %b, %I:%M %p", time.localtime(t / 1000.0))
+    except Exception:
+        return ""
+
+
+def load_visitors(done, mark=False):
+    s = S()
+    M._bg_call(lambda: s._post("/vc/visitors", {"uid": s["uid"], "mark_seen": mark}),
+               lambda r, e: done(r if (r and not e and isinstance(r, dict)) else None))
+
+
+def visitor_row(v):
+    u = ui()
+    r = Tap(size_hint_y=None, height=dp(56), padding=(dp(8), dp(4)), spacing=dp(10))
+    u.round_bg(r, M.C.card, dp(14))
+    im = Image(source=A + "avatar.png", size_hint_x=None, width=dp(42))
+    r.add_widget(im)
+    nm = v.get("name") or "User"
+    sv = int(v.get("svip", 0) or 0)
+    r.add_widget(u.Text("[b]%s[/b]%s\n[size=10sp]ID %s[/size]" % (nm, ("  [color=ffd36a]SVIP%d[/color]" % sv) if sv else "",
+                                                                v.get("id", "")), 12))
+    r.add_widget(u.Text("%s\n[size=10sp][color=ffd36a]%s[/color][/size]" % (when(v.get("t", 0)), ago(v.get("t", 0))),
+                        10, M.C.sub, halign="right", size_hint_x=None, width=dp(118)))
+    r.bind(on_release=lambda *x, v=v: user_card(nm, v.get("id", ""), sv))
+    return r
+
+
+def fill_visitors(box, limit=100, more=False):
+    u = ui()
+    box.clear_widgets()
+    box.add_widget(u.Text("Loading...", 12, M.C.sub, size_hint_y=None, height=dp(22)))
+
+    def done(r):
+        box.clear_widgets()
+        vs = (r or {}).get("visitors") or []
+        if r is None:
+            box.add_widget(u.Text("Server not reachable (the new server code may not be deployed yet).",
+                                  11, M.C.sub, size_hint_y=None, height=dp(30)))
+            return
+        if not vs:
+            box.add_widget(u.Text("No visitors yet.", 12, M.C.sub, size_hint_y=None, height=dp(22)))
+        for v in vs[:limit]:
+            box.add_widget(visitor_row(v))
+        if more and len(vs) > limit:
+            b = u.Btn("See all %d" % len(vs), M.C.soft, size=12, height=dp(38))
+            b.bind(on_release=lambda *a: visitors_page())
+            box.add_widget(b)
+    load_visitors(done)
+
+
+def visitors_page():
+    mv, box = M.sheet("Visitors", 0.85)
+    lst = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
+    lst.bind(minimum_height=lst.setter("height"))
+    box.add_widget(M.scroll(lst))
+    mv.open()
+    fill_visitors(lst)
+    load_visitors(lambda r: None, mark=True)       # opening the list = seen
+
+
+# ---------------------------------------------------------------- Me tab
+class MeTab(BoxLayout):
+    def __init__(self, **kw):
+        super().__init__(orientation="vertical", **kw)
+        u = ui()
+        a = M.app()
+        s = a.store
+        col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10),
+                        padding=(dp(12), dp(6), dp(12), dp(90)))
+        col.bind(minimum_height=col.setter("height"))
+        # header
+        hd = BoxLayout(size_hint_y=None, height=dp(112), spacing=dp(12), padding=(dp(4), dp(4)))
+        av = M.social.avatar_widget(dp(96), s)
+        avt = Tap(size_hint=(None, None), size=(dp(100), dp(100)))
+        avt.add_widget(av)
+        avt.bind(on_release=lambda *x: my_profile_page())
+        hd.add_widget(avt)
+        inf = BoxLayout(orientation="vertical", spacing=dp(3), padding=(0, dp(8)))
+        nr = BoxLayout(size_hint_y=None, height=dp(26))
+        nr.add_widget(u.Text("[b]%s[/b]" % s["name"], 17, wrap=False, shorten=True))
+        go = u.Btn(">", (1, 1, 1, 0.08), size=15, size_hint=(None, None), width=dp(30), height=dp(26), radius=dp(13))
+        go.bind(on_release=lambda *x: my_profile_page())
+        nr.add_widget(go)
+        inf.add_widget(nr)
+        idr = BoxLayout(size_hint_y=None, height=dp(22), spacing=dp(6))
+        idl = u.Text("ID %s" % s["uid"], 12, M.C.sub, wrap=False, size_hint_x=None, width=dp(96))
+        idr.add_widget(idl)
+        cp = u.Btn("Copy", (1, 1, 1, 0.10), size=10, size_hint=(None, None), width=dp(46), height=dp(20), radius=dp(10))
+        cp.bind(on_release=lambda *x: copy_id(s["uid"]))
+        idr.add_widget(cp)
+        idr.add_widget(Widget())
+        inf.add_widget(idr)
+        inf.add_widget(chips_row(my_chips(s)))
+        hd.add_widget(inf)
+        col.add_widget(hd)
+        # stats
+        st = BoxLayout(size_hint_y=None, height=dp(52))
+        self.cnt = {}
+        for key, lbl in (("friends", "Friends"), ("following", "Following"), ("followers", "Followers"),
+                         ("visitors", "Visitors")):
+            b = FloatLayout()
+            inner = Tap(orientation="vertical", pos_hint={"x": 0, "y": 0})
+            v = u.Text("[b]%s[/b]" % (len(s.d.get("following", [])) if key == "following" else "0"), 16,
+                       halign="center", wrap=False)
+            inner.add_widget(v)
+            inner.add_widget(u.Text(lbl, 11, M.C.sub, halign="center", wrap=False))
+            b.add_widget(inner)
+            self.cnt[key] = v
+            if key == "visitors":
+                self.new_badge = u.Text("", 9, (1, 1, 1), halign="center", wrap=False, size_hint=(None, None),
+                                        size=(dp(28), dp(16)), pos_hint={"right": 0.95, "top": 1.05})
+                self.new_badge.opacity = 0
+                u.round_bg(self.new_badge, (0.95, 0.25, 0.35), dp(8))
+                b.add_widget(self.new_badge)
+            inner.bind(on_release=lambda *x, key=key: (
+                visitors_page() if key == "visitors" else M.social.my_profile_lists(key)))
+            st.add_widget(b)
+        col.add_widget(st)
+
+        def got(r):
+            if not r:
+                return
+            for k in ("following", "followers", "visitors"):
+                if k in r:
+                    self.cnt[k].text = "[b]%s[/b]" % u.fmt(r[k])
+        M.social.my_counts(got)
+
+        def got_v(r):
+            n = (r or {}).get("new", 0)
+            if n:
+                self.new_badge.text = "+%d" % n
+                self.new_badge.opacity = 1
+        load_visitors(got_v)
+        # two compact cards
+        cards = BoxLayout(size_hint_y=None, height=dp(66), spacing=dp(10))
+        bal = Tap(padding=(dp(12), dp(8)), spacing=dp(8))
+        u.round_bg(bal, (0.16, 0.20, 0.32, 0.95), dp(16), depth=True)
+        bt = BoxLayout(orientation="vertical")
+        bt.add_widget(u.Text("[b]Balance[/b]", 13, GOLD, wrap=False))
+        bt.add_widget(u.Text("%s  >" % u.fmt(s["coins"]), 12, wrap=False))
+        bal.add_widget(bt)
+        bal.add_widget(Image(source=A + "coin.png", size_hint_x=None, width=dp(38)))
+        bal.bind(on_release=lambda *x: a.open_named("wallet"))
+        cards.add_widget(bal)
+        lv = s.svip()
+        sv = Tap(padding=(dp(12), dp(8)), spacing=dp(8))
+        u.round_bg(sv, (0.50, 0.12, 0.18, 0.95), dp(16), depth=True)
+        stt = BoxLayout(orientation="vertical")
+        stt.add_widget(u.Text("[b]SVIP[/b]", 13, GOLD, wrap=False))
+        stt.add_widget(u.Text(("SVIP%d  >" % lv) if lv else "GO  >", 12, wrap=False))
+        sv.add_widget(stt)
+        sv.add_widget(Image(source=A + "svip%d.png" % max(1, min(8, lv or 1)), size_hint_x=None, width=dp(60),
+                            fit_mode="contain"))
+        sv.bind(on_release=lambda *x: a.open_named("svip"))
+        cards.add_widget(sv)
+        col.add_widget(cards)
+        # clean list
+        lst = BoxLayout(orientation="vertical", size_hint_y=None, padding=(dp(6), dp(4)))
+        u.round_bg(lst, M.C.card, dp(18))
+        rows = [("vehicle_1", "Store", lambda: a.open_named("store")),
+                ("frame_p_gold", "My dress (laga hua)", lambda: my_profile_page()),
+                ("rw_chest", "Bag", lambda: a.open_named("bag")),
+                ("badge_crown", "Level", lambda: a.open_named("levels")),
+                ("family", "Family", lambda: a.open_named("family")),
+                ("ach_king", "Badges", lambda: M.social.open_rewards("badges")),
+                ("rw_gift", "Tasks & Daily reward", lambda: M.social.open_rewards("missions")),
+                ("rw_star", "Rewards", lambda: M.social.open_rewards("daily")),
+                ("ach_crown1", "Ranking", lambda: M.social.open_rewards("leaderboard")),
+                ("ic_search", "Find people", lambda: M.social.search_user()),
+                ("ic_invite", "Invite friends", lambda: invite_friends(s)),
+                ("ic_wall", "Customize", lambda: a.open_named("custom")),
+                ("ic_edit", "Settings", lambda: a.open_named("settings")),
+                ("ic_msg", "Feedback & Help", lambda: feedback())]
+        if s.d.get("owner_ok") or s.d.get("admin_pass"):
+            rows.append(("ic_admin", "Owner Panel", lambda: a.open_named("owner")))
+        for pic, title, fn in rows:
+            r = Tap(size_hint_y=None, height=dp(48), padding=(dp(8), dp(4)), spacing=dp(12))
+            r.add_widget(Image(source=A + pic + ".png", size_hint_x=None, width=dp(28), fit_mode="contain"))
+            r.add_widget(u.Text(title, 14, wrap=False))
+            if title == "Level":
+                r.add_widget(lv_chip("w", wealth_lv(s)))
+                r.add_widget(lv_chip("c", charm_lv(s)))
+            r.add_widget(u.Text(">", 15, M.C.sub, halign="right", wrap=False, size_hint_x=None, width=dp(20)))
+            r.bind(on_release=lambda *x, fn=fn: fn())
+            lst.add_widget(r)
+        lst.height = dp(48) * len(rows) + dp(8)
+        col.add_widget(lst)
+        if not (s.d.get("owner_ok") or s.d.get("admin_pass")):
+            ob = u.Btn("Owner login", (1, 1, 1, 0.06), M.C.sub, size=10, height=dp(28))
+            ob.bind(on_release=lambda *x: a.open_named("owner"))
+            col.add_widget(ob)
+        col.add_widget(u.Text("VIBE WORLD - game rewards are free coins / XP with no cash value.", 10,
+                              M.C.sub, halign="center", size_hint_y=None, height=dp(24)))
+        sc = ScrollView(do_scroll_x=False, bar_width=0)
+        sc.add_widget(col)
+        self.add_widget(sc)
+
+
+def invite_friends(s):
+    try:
+        from kivy.core.clipboard import Clipboard
+        Clipboard.copy("Join me on VIBE WORLD! My ID: %s - download: https://github.com/hness028-blip/Voice-chat-app/releases/latest" % s["uid"])
+        M.toast("Invite text copied - paste it to your friends", M.C.mint)
+    except Exception:
+        M.toast("My ID: %s" % s["uid"])
+
+
+def feedback():
+    try:
+        import room_ui
+        room_ui.open_inbox(None, OWNER_ID)
+    except Exception:
+        M.toast("Send a message to ID 143 from Chat")
+
+
+# ---------------------------------------------------------------- room themes picker
+def themes_picker(room):
+    import room_ui
+    u = ui()
+    s = S()
+    mv, box = M.sheet("Room theme", 0.8)
+    box.add_widget(u.Text("[b]Background[/b]", 13, size_hint_y=None, height=dp(20)))
+    g = GridLayout(cols=3, spacing=dp(8), size_hint_y=None)
+    g.bind(minimum_height=g.setter("height"))
+    for wp in room_ui.WALLPAPERS:
+        t = Tap(size_hint_y=None, height=dp(130), padding=dp(3))
+        u.round_bg(t, GOLD if s.d.get("wallpaper") == wp else (1, 1, 1, 0.08), dp(12))
+        t.add_widget(Image(source=A + wp, fit_mode="cover"))
+
+        def pick(*x, wp=wp):
+            s.d["wallpaper"] = wp
+            s.save()
+            room_ui.apply_wallpaper(room)
+            mv.dismiss()
+            M.toast("Room theme changed", M.C.mint)
+        t.bind(on_release=pick)
+        g.add_widget(t)
+    box.add_widget(u.Text("[b]App colours[/b]", 13, size_hint_y=None, height=dp(20)))
+    th = GridLayout(cols=3, spacing=dp(8), size_hint_y=None)
+    th.bind(minimum_height=th.setter("height"))
+    for nm in list(M.THEMES.keys()):
+        b = u.Btn(nm, M.THEMES[nm]["main"], size=11, height=dp(40))
+
+        def setc(*x, nm=nm):
+            s["theme"] = nm
+            M.C.apply(nm)
+            mv.dismiss()
+            room.build()
+            M.toast("Theme: %s" % nm, M.C.mint)
+        b.bind(on_release=setc)
+        th.add_widget(b)
+    inner = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
+    inner.bind(minimum_height=inner.setter("height"))
+    inner.add_widget(th)
+    inner.add_widget(u.Text("[b]Backgrounds[/b]", 13, size_hint_y=None, height=dp(20)))
+    inner.add_widget(g)
+    sv = ScrollView(do_scroll_x=False, bar_width=0)
+    sv.add_widget(inner)
+    box.add_widget(sv)
+    mv.open()
+
+
+# ---------------------------------------------------------------- install
+def install(main):
+    global M
+    M = main
+    main.MeTab = MeTab
+    main.look5 = __import__(__name__)
+    RS = main.RoomScreen
+
+    # seat tap -> small card first
+    def open_profile(self, seat):
+        uid = str(getattr(seat, "uid", "") or "")
+        sv = 0
+        try:
+            sv = int(getattr(seat, "svip_lv", 0) or getattr(seat, "lv", 0) or 0)
+        except Exception:
+            pass
+        user_card(seat.user, uid, sv, self, seat)
+    RS.open_profile = open_profile
+
+    # seats remember the SVIP level; the owner's seat shows OWNER
+    try:
+        Seat = main.Seat
+        old_set = Seat.set_user
+
+        def set_user(self, user, svip=0, me=False, *a, **kw):
+            old_set(self, user, svip, me, *a, **kw)
+            self.svip_lv = svip
+            try:
+                if user and (user == "ShutUp" or (me and S().d.get("owner_ok"))):
+                    self.name.text = "[color=ff5050][b]OWNER[/b][/color] [b]%s[/b]" % user
+            except Exception:
+                pass
+        Seat.set_user = set_user
+    except Exception:
+        traceback.print_exc()
+
+    # chat lines: the owner's name carries OWNER + CEO
+    try:
+        old_nm = main.name_markup
+
+        def name_markup(name, store):
+            out = old_nm(name, store)
+            try:
+                if store.d.get("owner_ok") and name == store["name"]:
+                    out = "[color=ff4b4b]OWNER[/color] [color=ffb020]CEO[/color] " + out
+            except Exception:
+                pass
+            return out
+        main.name_markup = name_markup
+    except Exception:
+        traceback.print_exc()
+
+    # every entry also writes a chat line with my badges
+    old_open = RS.open_room
+
+    def open_room(self, *a, **kw):
+        old_open(self, *a, **kw)
+        try:
+            s = S()
+            tags = []
+            if is_owner_id(s["uid"]):
+                tags.append("[color=ff4b4b][b]OWNER[/b][/color] [color=ffb020][b]CEO[/b][/color]")
+            if s.svip():
+                tags.append("[color=ffd36a][b]SVIP%d[/b][/color]" % s.svip())
+            tags.append("[color=b9a6ff]Lv.%d[/color]" % wealth_lv(s))
+            self.add_line("%s [b]%s[/b] entered the room" % (" ".join(tags), s["name"]))
+        except Exception:
+            traceback.print_exc()
+    RS.open_room = open_room
+
+    # Room:ID tap -> copied
+    try:
+        import look2
+        old_header = look2.room_header
+
+        def room_header(room):
+            w = old_header(room)
+            try:
+                for ch in w.walk():
+                    if hasattr(ch, "text") and str(ch.text).startswith("Room:"):
+                        def tap(lbl, t, room=room):
+                            if lbl.collide_point(*t.pos):
+                                copy_id(room.rid, "Room ID")
+                                return True
+                            return False
+                        ch.bind(on_touch_down=tap)
+                        break
+            except Exception:
+                traceback.print_exc()
+            return w
+        look2.room_header = room_header
+    except Exception:
+        traceback.print_exc()
+
+    # room menu: theme -> full picker (backgrounds + app colours)
+    try:
+        import room_ui
+        room_ui.room_theme = themes_picker
+        room_ui.next_wallpaper = themes_picker
+    except Exception:
+        traceback.print_exc()
+
+    # owner: if a password is saved but the claim never stuck, try again quietly
+    def retry(dt):
+        try:
+            s = S()
+            if s.d.get("admin_pass") and not s.d.get("owner_ok"):
+                main.claim_owner()
+        except Exception:
+            traceback.print_exc()
+    Clock.schedule_once(retry, 4)

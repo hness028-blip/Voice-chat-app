@@ -2056,6 +2056,13 @@ except Exception:
     import traceback as _tb5
     print(_tb5.format_exc())
 
+try:
+    import look5  # noqa: E402  (clean Me tab, user card, my profile + equipped, visitors, room themes, owner tags)
+    look5.install(sys.modules[__name__])
+except Exception:
+    import traceback as _tb6
+    print(_tb6.format_exc())
+
 if __name__ == "__main__":
     try:
         VoiceChatApp().run()
