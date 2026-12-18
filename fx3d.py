@@ -155,3 +155,22 @@ def sparkle_burst(fx, center, radius, colors, count=18):
             Animation(opacity=0, d=1.1, t="in_quad")
         a.bind(on_complete=lambda an, w: w.parent and w.parent.remove_widget(w))
         Clock.schedule_once(lambda dt, a=a, d=d: a.start(d), 0.3 + random.random() * 0.2)
+
+
+def band(room):
+    """The free area between the mic seats and the chat lines, in window coordinates.
+    Every gift / entry effect plays here so the seats always stay visible.
+    Returns (center_y, top, bottom, height)."""
+    from kivy.core.window import Window
+    H = Window.height
+    top = H * 0.44
+    try:
+        seats = [s for s in getattr(room, "seats", []) if s.get_root_window() is not None]
+        if seats:
+            ys = [s.to_window(s.x, s.y)[1] for s in seats]
+            top = max(dp(160), min(ys) - dp(4))
+    except Exception:
+        pass
+    bottom = max(dp(70), top - max(dp(170), min(dp(320), H * 0.30)))
+    h = max(dp(120), top - bottom)
+    return (bottom + h / 2.0, top, bottom, h)

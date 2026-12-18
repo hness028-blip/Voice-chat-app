@@ -328,14 +328,19 @@ def big_anim(room, pic):
     from kivy.core.window import Window
     fx = room.fx
     W, H = Window.size
+    import fx3d
+    cy, top, bot, bh = fx3d.band(room)
     src = A + ANIM_FOR.get(pic, "anim_phoenix") + ".png"
-    im = Image(source=src, size_hint=(None, None), size=(W * 0.95, W * 0.65), opacity=0,
-               pos=(W, H * 0.45))
-    glow = Image(source=A + "fx_swirl.png", size_hint=(None, None), size=(W * 0.9, W * 0.9),
-                 opacity=0, pos=(W * 0.05, H * 0.42))
+    iw = min(W * 0.95, bh * 1.45)
+    ih = iw * 0.68
+    im = Image(source=src, size_hint=(None, None), size=(iw, ih), opacity=0,
+               pos=(W, cy - ih / 2))
+    gs = min(W * 0.9, bh * 1.05)
+    glow = Image(source=A + "fx_swirl.png", size_hint=(None, None), size=(gs, gs),
+                 opacity=0, pos=(W / 2 - gs / 2, cy - gs / 2))
     fx.add_widget(glow)
     fx.add_widget(im)
-    a = Animation(x=W * 0.025, opacity=1, d=0.7, t="out_cubic") + Animation(d=1.6) + \
+    a = Animation(x=(W - iw) / 2, opacity=1, d=0.7, t="out_cubic") + Animation(d=1.6) + \
         Animation(x=-W, opacity=0, d=0.7, t="in_cubic")
     a.bind(on_complete=lambda *x: (fx.remove_widget(im), fx.remove_widget(glow)))
     a.start(im)
@@ -346,10 +351,13 @@ def entry_fx(room, k):
     from kivy.core.window import Window
     fx = room.fx
     W, H = Window.size
-    im = Image(source=A + "entry_fx%d.png" % k, size_hint=(None, None), size=(dp(150), dp(200)),
-               opacity=0, pos=(W / 2 - dp(75), H * 0.30))
+    import fx3d
+    cy, top, bot, bh = fx3d.band(room)
+    eh = min(dp(200), bh)
+    im = Image(source=A + "entry_fx%d.png" % k, size_hint=(None, None), size=(eh * 0.75, eh),
+               opacity=0, pos=(W / 2 - eh * 0.375, cy - eh / 2 - dp(20)))
     fx.add_widget(im)
-    a = Animation(opacity=1, y=H * 0.33, d=0.6, t="out_cubic") + Animation(d=1.4) + \
+    a = Animation(opacity=1, y=cy - eh / 2, d=0.6, t="out_cubic") + Animation(d=1.4) + \
         Animation(opacity=0, d=0.6)
     a.bind(on_complete=lambda *x: fx.remove_widget(im))
     a.start(im)

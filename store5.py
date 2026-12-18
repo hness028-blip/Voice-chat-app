@@ -673,7 +673,9 @@ def car_show(room):
         fx = room.fx
         W = fx.width or Window.width
         H = fx.height or Window.height
-        layer = FloatLayout(size_hint=(None, None), size=(W, dp(150)), pos=(W, fx.y + H * 0.55))
+        import fx3d
+        cy, top, bot, bh = fx3d.band(room)
+        layer = FloatLayout(size_hint=(None, None), size=(W, dp(150)), pos=(W, max(bot, cy - dp(75))))
         layer.add_widget(Image(source=A + car[2] + ".png", size_hint=(None, None), size=(dp(190), dp(110)),
                                pos_hint={"x": 0.02, "y": 0.25}))
         nm = Text("[b]%s[/b] arrived in %s" % (s["name"], car[1]), 14, (1, 1, 1), halign="center",

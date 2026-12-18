@@ -24,6 +24,8 @@ M = None
 A = "assets/"
 VW = ["love", "kiss", "cool", "tongue", "lol", "star", "cry", "angry", "shh", "think", "heart",
       "pinkheart", "broken", "thumb", "peace", "rock", "point", "ok", "hearthands", "hand", "clap"]
+# VIBE WORLD's own glossy emoji set (drawn for this app, different from Second's)
+VX = ["laugh", "love", "wink", "kiss", "cool", "wow", "shy", "party", "fire", "cry", "angry", "sleepy"]
 FLY = [("fly_kiss", "Flying kiss", "emo_vw_kiss", "emo_vw_heart"),
        ("fly_hearts", "Flying hearts", "emo_vw_pinkheart", "emo_vw_heart"),
        ("fly_love", "Love rain", "emo_vw_love", "emo_vw_hearthands")]
@@ -65,10 +67,13 @@ def show_emoji(seat, e):
     full = dp(60)
     em.opacity = 1
     em.size = (dp(12), dp(12))
-    a = Animation(size=(full * 1.15, full * 1.15), d=0.3, t="out_back") + \
-        Animation(size=(full, full), d=0.15)
+    a = Animation(size=(full * 1.25, full * 1.25), d=0.28, t="out_back") + \
+        Animation(size=(full * 0.92, full * 1.06), d=0.12) + \
+        Animation(size=(full * 1.06, full * 0.92), d=0.12) + \
+        Animation(size=(full, full), d=0.12, t="out_quad")
     for _ in range(3):
-        a += Animation(size=(full * 1.08, full * 1.08), d=0.35) + Animation(size=(full, full), d=0.35)
+        a += Animation(size=(full * 1.1, full * 1.1), d=0.3, t="out_sine") + \
+            Animation(size=(full, full), d=0.3, t="in_sine")
     a += Animation(opacity=0, d=0.35)
     a.start(em)
 
@@ -124,6 +129,8 @@ def open_emojis(room):
         cell(a_pic, lambda a_pic=a_pic, b_pic=b_pic: fly(room, room.my_seat, a_pic, b_pic), label)
     cell("emo_vw_heart", lambda: fly(room, room.my_seat, "emo_vw_heart", "emo_vw_pinkheart", 16),
          "Heart storm")
+    for e in VX:
+        cell("emo_vx_" + e, lambda e=e: send("emo_vx_" + e))
     for e in VW:
         cell("emo_vw_" + e, lambda e=e: send("emo_vw_" + e))
     for e in M.EMOJIS:

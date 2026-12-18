@@ -698,11 +698,13 @@ class RoomScreen(Screen):
 
     def play_gif(self, gid, loops=3):
         """Animated (GIF) gift: plays its pictures one after another, big in the middle."""
+        import fx3d
         W, H = Window.size
-        sz = min(W, H) * 0.9
+        cy, top, bot, bh = fx3d.band(self)
+        sz = min(W * 0.85, bh * 1.15)
         img = Image(source=A + "gif_%s_00.png" % gid, size_hint=(None, None), size=(sz, sz),
                     fit_mode="contain", opacity=0)
-        img.center = (W / 2, H * 0.55)
+        img.center = (W / 2, cy)
         self.fx.add_widget(img)
         Animation(opacity=1, d=0.25).start(img)
         st = {"f": 0}
@@ -724,16 +726,17 @@ class RoomScreen(Screen):
         import fx3d
         W, H = Window.size
         big = price >= 999
-        sz = dp(260) if big else dp(180)
-        ctr = (W / 2, H * 0.55)
-        fx3d.rays(self.fx, ctr, sz * 2.2)
+        cy, top, bot, bh = fx3d.band(self)
+        sz = min(dp(260) if big else dp(180), bh * 0.9)
+        ctr = (W / 2, cy)
+        fx3d.rays(self.fx, ctr, min(sz * 2.2, bh * 1.3))
         fx3d.floor_shadow(self.fx, ctr, sz)
         g = fx3d.gift3d(self.fx, A + pic + ".png", sz, ctr, thickness=7 if big else 5,
                         spins=2.0 if big else 1.0, big=big)
         fx3d.sparkle_burst(self.fx, ctr, sz, [C.main, C.two, C.gold, C.mint, (1, 1, 1)],
                            30 if big else 16)
         if won or big:
-            fx3d.coin_shower(self.fx, W, H, 36 if won else 22)
+            fx3d.coin_shower(self.fx, W, top, 36 if won else 22)
 
         label = "x%d" % n if n > 1 else ""
         if won:
@@ -742,7 +745,7 @@ class RoomScreen(Screen):
             t = Text("[b]%s[/b]" % label, 30, C.gold if won else C.main, halign="center",
                      wrap=False, size_hint=(None, None), width=W, height=dp(50), outline_width=2,
                      outline_color=(1, 1, 1, 1))
-            t.pos = (0, H * 0.55 - sz * 0.8)
+            t.pos = (0, max(dp(60), cy - sz * 0.75))
             self.fx.add_widget(t)
             (Animation(d=2.4) + Animation(opacity=0, d=0.4)).start(t)
             Clock.schedule_once(lambda dt: t.parent and self.fx.remove_widget(t), 3.2)

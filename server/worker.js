@@ -111,6 +111,14 @@ export default {
       if (!u) return json({ found: false });
       const fol = await env.VC_KV.list({ prefix: "fby:" + uid + ":", limit: 1000 });
       const fing = await env.VC_KV.list({ prefix: "fol:" + uid + ":", limit: 1000 });
+      if (me && me !== uid) {
+        // visitor log with time: newest first, last 100 visits
+        const mu = (await env.VC_KV.get("user:" + me, "json")) || {};
+        let log = (await env.VC_KV.get("vlog:" + uid, "json")) || [];
+        log = [{ id: me, name: mu.name || "", svip: mu.svip || 0, t: Date.now() }]
+          .concat(log.filter((v) => !(v.id === me && Date.now() - v.t < 60000))).slice(0, 100);
+        await env.VC_KV.put("vlog:" + uid, JSON.stringify(log));
+      }
       if (me && me !== uid && !(await env.VC_KV.get("vis:" + uid + ":" + me))) {
         await env.VC_KV.put("vis:" + uid + ":" + me, "1", { expirationTtl: 90 * 24 * 3600 });
         u.visitors = (u.visitors || 0) + 1;
@@ -124,6 +132,13 @@ export default {
         i_follow: me ? !!(await env.VC_KV.get("fol:" + me + ":" + uid)) : false,
         follows_me: me ? !!(await env.VC_KV.get("fol:" + uid + ":" + me)) : false,
       });
+    }
+    if (p === "/vc/visitors") {
+      const uid = String(body.uid || "").slice(0, 20);
+      const log = (await env.VC_KV.get("vlog:" + uid, "json")) || [];
+      const seen = Number((await env.VC_KV.get("vseen:" + uid)) || 0);
+      if (body.mark_seen) await env.VC_KV.put("vseen:" + uid, String(Date.now()));
+      return json({ visitors: log, new: log.filter((v) => v.t > seen).length });
     }
     if (p === "/vc/social") {
       const uid = String(body.uid || "").slice(0, 20);

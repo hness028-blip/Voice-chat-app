@@ -34,8 +34,10 @@ def entry_show(room):
         fx = room.fx
         W = fx.width or Window.width
         H = fx.height or Window.height
+        import fx3d
+        cy, top, bot, bh = fx3d.band(room)
         layer = FloatLayout(size_hint=(None, None), size=(W, dp(170)),
-                            pos=(W, fx.y + H * 0.58))
+                            pos=(W, max(bot, cy - dp(85))))
         car = Image(source=A + "vehicle_%d.png" % min(lv, 6), size_hint=(None, None),
                     size=(dp(190), dp(110)), pos_hint={"x": 0.02, "y": 0.34})
         ban = FloatLayout(size_hint=(None, None), size=(dp(250), dp(62)),
