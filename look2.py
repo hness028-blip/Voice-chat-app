@@ -525,7 +525,7 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
 
     # cover photo with the avatar frame on the left and the SVIP emblem on the right
     cover = FloatLayout(size_hint_y=None, height=dp(300))
-    cover.add_widget(Image(source=A + (s.d.get("avatar", "avatar.png") if me else "avatar.png"),
+    cover.add_widget(Image(source=(M.social.avatar_src(s) if me else A + "avatar.png"),
                            fit_mode="cover", size_hint=(1.08, 1), pos_hint={"center_x": 0.5, "y": 0}))
     fade = Widget(size_hint=(1.1, 0.3), pos_hint={"center_x": 0.5, "y": 0})
     with fade.canvas:
@@ -553,8 +553,14 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
         fe.pos, fe.size = fam_av.pos, fam_av.size
         fi.pos, fi.size = (fam_av.x + dp(3), fam_av.y + dp(3)), (fam_av.width - dp(6), fam_av.height - dp(6))
     fam_av.bind(pos=fa, size=fa)
-    fam_av.add_widget(Image(source=A + (s.d.get("avatar", "avatar.png") if me else "avatar.png"),
-                            size_hint=(0.8, 0.7), pos_hint={"center_x": 0.5, "top": 0.95}))
+    _ph = Image(source=(M.social.avatar_src(s) if me else A + "avatar.png"), fit_mode="cover",
+                size_hint=(None, None), size=(dp(68), dp(68)), pos_hint={"center_x": 0.5, "top": 0.93})
+    try:
+        from look4 import make_round
+        make_round(_ph)
+    except Exception:
+        pass
+    fam_av.add_widget(_ph)
     fam = s["family"] if me else ""
     ft = pill(("FAMILY " + ("LEADER" if me and fam else "")) if fam else "NO FAMILY",
               (0.30, 0.15, 0.45), size=9, text_color=GOLD)
@@ -987,6 +993,33 @@ def svip_level(store):
     return min(lv, 8)
 
 
+def framed_photo(s, frame, size, pos_hint):
+    """Round photo sitting exactly in the frame's opening, frame drawn on top."""
+    fl = FloatLayout(size_hint=(None, None), size=(size, size), pos_hint=pos_hint)
+    hole = None
+    try:
+        hole = M.social.frame_hole(frame)
+    except Exception:
+        pass
+    dx, dy, d = hole or (0.0, 0.0, 0.5)
+    ph = Image(source=M.social.avatar_src(s), fit_mode="cover", size_hint=(None, None),
+               size=(size * d * 1.02, size * d * 1.02))
+    try:
+        from look4 import make_round
+        make_round(ph)
+    except Exception:
+        pass
+    fr = Image(source=A + "frame_%s.png" % frame, size_hint=(None, None), size=(size, size), fit_mode="contain")
+    fl.add_widget(ph)
+    fl.add_widget(fr)
+
+    def place(*a):
+        ph.center = (fl.center_x + dx * size, fl.center_y + dy * size)
+        fr.center = fl.center
+    fl.bind(pos=place, size=place)
+    return fl
+
+
 def open_svip_page(start=None):
     import time
     s = M.app().store
@@ -1064,11 +1097,8 @@ def open_svip_page(start=None):
                  size=lambda w, *a: (setattr(pe, "pos", w.pos), setattr(pe, "size", w.size),
                                      setattr(pl, "ellipse", (w.x, w.y, w.width, w.height))))
         stage.add_widget(pod)
-        stage.add_widget(Image(source=A + s.d.get("avatar", "avatar.png"), size_hint=(None, None),
-                               size=(dp(110), dp(110)), pos_hint={"center_x": 0.5, "center_y": 0.6}))
         frame = "svip%d" % k
-        stage.add_widget(Image(source=A + "frame_%s.png" % frame, size_hint=(None, None),
-                               size=(dp(170), dp(170)), pos_hint={"center_x": 0.5, "center_y": 0.6}))
+        stage.add_widget(framed_photo(s, frame, dp(170), {"center_x": 0.5, "center_y": 0.6}))
         stage.add_widget(Image(source=A + "svip%d.png" % k, size_hint=(None, None),
                                size=(dp(120), dp(56)), pos_hint={"center_x": 0.5, "center_y": 0.26}))
         stage.add_widget(Text("[b]%s[/b]" % s["name"], 26, SVIP_NAMECOL[k], halign="center",

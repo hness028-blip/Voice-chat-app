@@ -40,8 +40,12 @@ def bg(fn, done):
 
 # ------------------------------------------------------------------ avatar helpers
 def avatar_src(s=None):
+    import os
     s = s or store()
-    return A + s.d.get("avatar", "avatar.png")
+    av = s.d.get("avatar", "avatar.png") or "avatar.png"
+    if os.path.isabs(av):
+        return av if os.path.exists(av) else A + "avatar.png"
+    return A + av
 
 
 _HOLES = None
@@ -380,7 +384,7 @@ def user_profile(uid, name=None):
     s = store()
     uid = str(uid)
     if uid == str(s["uid"]):
-        return my_profile_lists("followers")
+        return __import__("look5").my_profile_page()
     mv, box = M.sheet("Profile", 0.85)
     head = BoxLayout(size_hint_y=None, height=dp(110), spacing=dp(12), padding=dp(6))
     round_bg(head, C.card, dp(20))
@@ -578,6 +582,14 @@ class MeTab(BoxLayout):
                  pos_hint={"right": 0.97, "top": 0.97})
         ed.bind(on_release=lambda *x: edit_profile())
         card.add_widget(ed)
+
+        def _card_tap(w, t):
+            if w.collide_point(*t.pos) and not ed.collide_point(*t.pos) and abs(t.dx) < dp(8) and abs(t.dy) < dp(8):
+                try:
+                    __import__("look5").my_profile_page()
+                except Exception:
+                    traceback.print_exc()
+        card.bind(on_touch_up=_card_tap)
         bio = s.d.get("bio", "") or "Tap Edit to add a bio and your own picture."
         card.add_widget(Text(bio, 12, C.sub, size_hint=(0.92, None), height=dp(36),
                              pos_hint={"center_x": 0.5, "y": 0.27}))

@@ -1916,6 +1916,12 @@ class VoiceChatApp(App):
 
     def on_start(self):
         Clock.schedule_once(lambda dt: self.ping(), 2)
+        # owner who already logged in once: make sure the fixed ID 143 + tags are on
+        try:
+            if self.store.d.get("admin_pass") and not self.store.d.get("owner_ok"):
+                Clock.schedule_once(lambda dt: claim_owner(), 3)
+        except Exception:
+            pass
         Clock.schedule_interval(lambda dt: self.ping(), 8)
 
     def ping(self):
@@ -2055,7 +2061,7 @@ from kivy.base import ExceptionHandler, ExceptionManager
 class ShowErrors(ExceptionHandler):
     def handle_exception(self, inst):
         try:
-            toast("Error: " + " ".join(str(inst).split())[:60], C.red)
+            toast("Error: " + " ".join(str(inst).split())[:140], C.red)
         except Exception:
             pass
         return ExceptionManager.PASS
