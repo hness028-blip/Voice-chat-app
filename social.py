@@ -63,6 +63,11 @@ def avatar_widget(size, s=None, frame=True, wings=True):
                 fit_mode="cover" if "user_dp" in s.d.get("avatar", "") else "contain")
     fl.add_widget(pic)
     items.append((pic, 0, 0))
+    try:                                   # round picture, never square
+        from look4 import make_round
+        make_round(pic)
+    except Exception:
+        pass
     fr_id = s.d.get("frame") or ("svip%d" % min(lv, 8) if lv else "")
     if frame and fr_id:
         f = Image(source=A + "frame_%s.png" % fr_id, size_hint=(None, None), size=(size, size))
