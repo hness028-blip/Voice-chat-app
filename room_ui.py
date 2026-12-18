@@ -16,7 +16,7 @@ from kivy.uix.textinput import TextInput
 
 M = None            # main module, set by main.py
 
-WALLPAPERS = ["bg_desert.jpg", "bg_underwater.jpg", "bg_galaxy2.jpg", "bg_lantern.jpg", "bg_scroll.jpg", "bg_parchment.jpg", "bg_silk.jpg", "bg_bluetex.jpg", "bg_goldglass.jpg", "bg_smoke.jpg", "room_moon2.jpg", "bg_stage.jpg", "bg_space.jpg", "room_moon.jpg", "bg_sunset.jpg", "bg_aurora.jpg", "bg_galaxy.jpg", "bg_city.jpg",
+WALLPAPERS = ["bg_sketch5.jpg", "bg_sketch4.jpg", "bg_sketch1.jpg", "bg_sketch2.jpg", "bg_sketch3.jpg", "bg_desert.jpg", "bg_underwater.jpg", "bg_galaxy2.jpg", "bg_lantern.jpg", "bg_scroll.jpg", "bg_parchment.jpg", "bg_silk.jpg", "bg_bluetex.jpg", "bg_goldglass.jpg", "bg_smoke.jpg", "room_moon2.jpg", "bg_stage.jpg", "bg_space.jpg", "room_moon.jpg", "bg_sunset.jpg", "bg_aurora.jpg", "bg_galaxy.jpg", "bg_city.jpg",
               "bg_forest.jpg", "room_bg.jpg", "bg_palace.jpg", "bg_jungle.jpg", "bg_dragon.jpg",
               "bg_stadium.jpg"]
 
