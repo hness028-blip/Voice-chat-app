@@ -87,7 +87,7 @@ def avatar_widget(size, s=None, frame=True, wings=True):
 _PICK = 4247
 
 
-def pick_from_gallery(done):
+def pick_from_gallery(done, wall=False):
     """Open the phone gallery; the picked picture is copied into the app (512 px)."""
     try:
         from jnius import autoclass
@@ -118,17 +118,22 @@ def pick_from_gallery(done):
             bmp = BitmapFactory.decodeStream(stream)
             stream.close()
             w, h = bmp.getWidth(), bmp.getHeight()
-            side = min(w, h)
-            sq = Bitmap.createBitmap(bmp, (w - side) // 2, (h - side) // 2, side, side)
-            sm = Bitmap.createScaledBitmap(sq, 512, 512, True)
+            if wall:                       # room background: keep the whole picture, 720 wide
+                nw = min(720, w)
+                sm = Bitmap.createScaledBitmap(bmp, nw, max(1, int(h * nw / float(w))), True)
+            else:
+                side = min(w, h)
+                sq = Bitmap.createBitmap(bmp, (w - side) // 2, (h - side) // 2, side, side)
+                sm = Bitmap.createScaledBitmap(sq, 512, 512, True)
             folder = M.app().user_data_dir
+            pre = "user_wall_" if wall else "user_dp_"
             for old in os.listdir(folder):
-                if old.startswith("user_dp_"):
+                if old.startswith(pre):
                     try:
                         os.remove(os.path.join(folder, old))
                     except Exception:
                         pass
-            path = os.path.join(folder, "user_dp_%d.jpg" % int(time.time()))
+            path = os.path.join(folder, pre + "%d.jpg" % int(time.time()))
             out = FileOutputStream(path)
             sm.compress(CompressFormat.JPEG, 90, out)
             out.close()

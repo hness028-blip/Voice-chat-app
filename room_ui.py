@@ -412,9 +412,16 @@ def next_wallpaper(room):
 
 
 def apply_wallpaper(room):
-    wp = M.app().store.d.get("wallpaper", "bg_palace.jpg")   # dark gold room by default
+    st = M.app().store
+    wp = st.d.get("wallpaper", "bg_palace.jpg")   # dark gold room by default
+    if wp.startswith("/"):                         # own picture: paid days over -> back to default
+        import time as _t
+        if st.d.get("wall_until", 0) < _t.time():
+            wp = "bg_palace.jpg"
+            st.d["wallpaper"] = wp
+            st.save()
     try:
-        room._bg.source = M.A + wp
+        room._bg.source = wp if wp.startswith("/") else M.A + wp
     except Exception:
         pass
 

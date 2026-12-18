@@ -3,6 +3,7 @@
 import random
 import sys
 import traceback
+import time
 
 import games2
 import games3
@@ -1136,6 +1137,50 @@ def build_custom(col):
 
     walls = [(w, w.split(".")[0].replace("bg_", "").replace("room_", "").title(), A + w)
              for w in room_ui.WALLPAPERS]
+    cw = Btn("[b]+ Custom background (from my gallery)[/b]", C.two, size=13)
+
+    def custom_wall(*a):
+        """Own background costs coins: 3 days or 8 days."""
+        mv, box = sheet("Custom background", 0.42)
+        box.add_widget(Text("Put your own picture as the room background.", 13, C.sub,
+                            size_hint_y=None, height=dp(30)))
+        r = BoxLayout(size_hint_y=None, height=dp(64), spacing=dp(10))
+        for days, cost in ((3, 3000), (8, 7000)):
+            b = Btn("[b]%d days[/b]\n%s coins" % (days, fmt(cost)), C.main, size=14, height=dp(64))
+            b.bind(on_release=lambda *x, days=days, cost=cost: (mv.dismiss(), pay_pick(days, cost)))
+            r.add_widget(b)
+        box.add_widget(r)
+        mv.open()
+
+    def pay_pick(days, cost):
+        if s.d["coins"] < cost:
+            toast("Not enough coins - open Wallet", C.red)
+            return
+
+        def done(path):
+            if not s.spend(cost):
+                toast("Not enough coins", C.red)
+                return
+            s.d["wall_until"] = time.time() + days * 86400
+            s.d["wallpaper"] = path
+            s.save()
+            try:
+                room_ui.apply_wallpaper(app().room)
+            except Exception:
+                pass
+            toast("Your background is set for %d days" % days, C.mint)
+            app().open_named("custom")
+        try:
+            import social
+            social.pick_from_gallery(done, wall=True)
+        except Exception:
+            toast("Gallery works on the phone only")
+    cw.bind(on_release=custom_wall)
+    col.add_widget(cw)
+    cur_w = s.d.get("wallpaper", "")
+    if cur_w.startswith("/"):
+        left = max(0, int((s.d.get("wall_until", 0) - time.time()) // 86400) + 1)
+        walls = [(cur_w, "Mine (%dd left)" % left, cur_w)] + walls
     section("Room background", "wallpaper", walls, 3, dp(150), "cover")
     skins = [(k, k.title(), A + "seatskin_%s.png" % k) for k in ("gold", "ice", "ruby", "emerald", "purple")]
     skins += [("svip%d" % n, "SVIP%d" % n, A + "seatskin_svip%d.png" % n) for n in range(1, 9)]
