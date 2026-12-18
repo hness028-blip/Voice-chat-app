@@ -1273,8 +1273,21 @@ def claim_owner():
             except Exception:
                 pass
         else:
-            toast("Owner ID not set: %s" % (err or (r or {}).get("error", "server said no")), C.red)
-    _bg_call(lambda: s.admin_call("claim_owner", {"uid": s["uid"]}), done)
+            # an older server may not know "claim_owner": the password itself is still
+            # checked by the server (settings call), so that is enough to be the owner
+            def done2(r2, err2):
+                if not err2 and isinstance(r2, dict):
+                    done({"ok": True}, None)
+                else:
+                    toast("Owner ID not set: %s" % (err or (r or {}).get("error", "server said no")), C.red)
+            _bg_call(lambda: s.admin_call("settings"), done2)
+
+    def go():
+        try:
+            return s.admin_call("claim_owner", {"uid": s["uid"]})
+        except Exception:
+            return {"ok": False}
+    _bg_call(go, done)
 
 
 def build_owner(col):

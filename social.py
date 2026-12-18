@@ -44,6 +44,23 @@ def avatar_src(s=None):
     return A + s.d.get("avatar", "avatar.png")
 
 
+_HOLES = None
+
+
+def frame_hole(fid):
+    """(dx, dy, diameter) of the photo opening of frame_<fid>.png, as parts of its size,
+    measured from the picture itself (assets/frame_holes.json). None = no opening."""
+    global _HOLES
+    if _HOLES is None:
+        try:
+            import json as _j
+            with open(A + "frame_holes.json") as f:
+                _HOLES = _j.load(f)
+        except Exception:
+            _HOLES = {}
+    return _HOLES.get(fid)
+
+
 def avatar_widget(size, s=None, frame=True, wings=True):
     """Round picture with the user's frame and (high SVIP) wings."""
     s = s or store()
@@ -68,13 +85,37 @@ def avatar_widget(size, s=None, frame=True, wings=True):
         make_round(pic)
     except Exception:
         pass
-    fr_id = s.d.get("frame") or ("svip%d" % min(lv, 8) if lv else "")
-    if frame and fr_id:
-        f = Image(source=A + "frame_%s.png" % fr_id, size_hint=(None, None), size=(size, size))
+    fr_id = s.d.get("frame") or ""
+    hole = frame_hole(fr_id) if (frame and fr_id) else None
+    if hole:
+        # the photo sits exactly inside the frame's opening (never covering the art)
+        dx, dy, d = hole
+        pic.size = (size * d * 1.02, size * d * 1.02)
+        items[-1] = (pic, dx, dy)
+        f = Image(source=A + "frame_%s.png" % fr_id, size_hint=(None, None), size=(size, size),
+                  fit_mode="contain")
         fl.add_widget(f)
         items.append((f, 0, 0))
     else:
-        pic.size = (size * 0.86, size * 0.86)
+        # badge-style frames (SVIP art) have no opening: never put the photo inside them.
+        # Clean round photo with a gold ring instead, SVIP badge under it.
+        pic.size = (size * 0.80, size * 0.80)
+        ring = Widget(size_hint=(None, None), size=(size * 0.86, size * 0.86))
+        from kivy.graphics import Color as _Co, Line as _Li
+        with ring.canvas.after:
+            _Co(1, 0.80, 0.30, 1)
+            _ln = _Li(width=dp(2.2))
+
+        def _rl(*x):
+            _ln.ellipse = (ring.x, ring.y, ring.width, ring.height)
+        ring.bind(pos=_rl, size=_rl)
+        fl.add_widget(ring)
+        items.append((ring, 0, 0))
+        if frame and lv:
+            bd = Image(source=A + "svip%d.png" % min(lv, 8), size_hint=(None, None),
+                       size=(size * 0.62, size * 0.30), fit_mode="contain")
+            fl.add_widget(bd)
+            items.append((bd, 0, -0.42))
 
     def place(*a):
         for w, dx, dy in items:
