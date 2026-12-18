@@ -483,7 +483,7 @@ def admins(room):
     lst = s.d.setdefault("admins", {}).setdefault(str(room.rid), [])
     ppl = [x for x in room.seats if x.user and x is not room.my_seat]
     mv, box = M.sheet("Administrator", 0.55)
-    box.add_widget(M.Text("Make / remove admin on mic", 13, M.C.sub,
+    box.add_widget(M.Text("Supervisors: %d / 6   (tap a person on mic to add / remove)" % len(lst), 13, M.C.sub,
                           size_hint_y=None, height=dp(30)))
     col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
     col.bind(minimum_height=col.setter("height"))
@@ -497,8 +497,11 @@ def admins(room):
                 lst.remove(nm)
                 room.say_sys("%s is no longer admin" % nm)
             else:
+                if len(lst) >= 6:
+                    M.toast("Only 6 supervisors allowed - remove one first", M.C.red)
+                    return
                 lst.append(nm)
-                room.say_sys("%s is now admin" % nm)
+                room.say_sys("%s is now supervisor" % nm)
             s.save()
             mv.dismiss()
         b.bind(on_release=flip)

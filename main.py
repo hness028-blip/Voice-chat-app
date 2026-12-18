@@ -446,7 +446,8 @@ class RoomScreen(Screen):
             self.my_seat.set_user(None)
         seat.set_user(s["name"], s.svip(), me=True)
         self.my_seat = seat
-        self.muted = False
+        # mute stays as it was: changing seat never turns the mic back on
+        self.muted = bool(getattr(self, "muted", False))
         s.task("mic")
         if self.real_voice():
             self.voice.sit(seat.n)

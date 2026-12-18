@@ -24,6 +24,54 @@ public class VcVoice {
     private static volatile String err = "";
     private static volatile boolean joined = false;
     private static volatile int myVol = 0;
+    // keep-alive: stay on the mic for days, even with the app in the background
+    private static volatile boolean muted = false;
+    private static volatile String server = "", appUid = "", curChannel = "";
+    private static volatile int curUid = 0;
+    private static Context appCtx;
+
+    /** Called before join: where to get new tokens, and whether my mic is muted. */
+    public static void setKeep(String srv, String uid, boolean isMuted) {
+        server = srv == null ? "" : srv;
+        appUid = uid == null ? "" : uid;
+        muted = isMuted;
+    }
+
+    private static void renew() {
+        final String srv = server, ch = curChannel, au = appUid;
+        final int uid = curUid;
+        if (srv.length() == 0 || ch.length() == 0) return;
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                            new java.net.URL(srv + "/vc/token").openConnection();
+                    c.setRequestMethod("POST");
+                    c.setDoOutput(true);
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(15000);
+                    c.setRequestProperty("Content-Type", "application/json");
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 VoiceChat");
+                    String body = "{\"uid\":\"" + au + "\",\"channel\":\"" + ch + "\",\"agora_uid\":" + uid + "}";
+                    c.getOutputStream().write(body.getBytes("UTF-8"));
+                    java.io.InputStream in = c.getInputStream();
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] b = new byte[4096];
+                    int n;
+                    while ((n = in.read(b)) > 0) bo.write(b, 0, n);
+                    String r = bo.toString("UTF-8");
+                    int i = r.indexOf("\"token\":\"");
+                    if (i >= 0) {
+                        int j = r.indexOf('"', i + 9);
+                        String tok = r.substring(i + 9, j);
+                        if (engine != null) engine.renewToken(tok);
+                    }
+                } catch (Exception e) {
+                    err = "renew: " + e.getMessage();
+                }
+            }
+        }).start();
+    }
 
     private static final IRtcEngineEventHandler handler = new IRtcEngineEventHandler() {
         @Override public void onJoinChannelSuccess(String ch, int uid, int elapsed) {
@@ -40,6 +88,8 @@ public class VcVoice {
             synchronized (users) { users.clear(); }
         }
         @Override public void onError(int code) { err = "error " + code; }
+        @Override public void onTokenPrivilegeWillExpire(String token) { renew(); }
+        @Override public void onRequestToken() { renew(); }
         @Override public void onAudioVolumeIndication(AudioVolumeInfo[] speakers, int total) {
             if (speakers == null) return;
             synchronized (users) {
@@ -56,6 +106,7 @@ public class VcVoice {
         try {
             RtcEngineConfig c = new RtcEngineConfig();
             c.mContext = ctx.getApplicationContext();
+            appCtx = ctx.getApplicationContext();
             c.mAppId = appId;
             c.mEventHandler = handler;
             engine = RtcEngine.create(c);
@@ -81,18 +132,28 @@ public class VcVoice {
         o.autoSubscribeAudio = true;
         o.publishMicrophoneTrack = onMic;
         synchronized (users) { users.clear(); }
+        curChannel = channel;
+        curUid = uid;
         int r = engine.joinChannel(token, channel, uid, o);
         if (r != 0) err = "join " + r;
+        // a muted mic stays muted after changing seat
+        engine.muteLocalAudioStream(muted);
+        if (appCtx != null) {
+            if (onMic) VcKeep.start(appCtx); else VcKeep.stop(appCtx);
+        }
         return r;
     }
 
     public static void leave() {
         if (engine != null) engine.leaveChannel();
+        curChannel = "";
+        if (appCtx != null) VcKeep.stop(appCtx);
         joined = false;
         synchronized (users) { users.clear(); }
     }
 
     public static void mute(boolean m) {
+        muted = m;
         if (engine != null) engine.muteLocalAudioStream(m);
     }
 

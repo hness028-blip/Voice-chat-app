@@ -38,6 +38,7 @@ class RoomVoice:
         self.channel = None
         self.seat = 0
         self.ok = False
+        self.muted = False
         self.status = ""
         self.names = {}
 
@@ -65,6 +66,11 @@ class RoomVoice:
             if not Voice.init(PythonActivity.mActivity, r["app_id"]):
                 raise Exception(str(Voice.lastError()))
             Voice.leave()
+            try:
+                Voice.setKeep(str(self.store.admin.get("server", "")), str(self.store["uid"]),
+                              bool(getattr(self, "muted", False)))
+            except Exception:
+                pass
             code = Voice.join(r["token"], self.channel, agora_uid, seat > 0)
             if code != 0:
                 raise Exception("join %s" % code)
@@ -115,6 +121,7 @@ class RoomVoice:
         return out
 
     def mute(self, m):
+        self.muted = bool(m)
         if self.available():
             try:
                 Voice.mute(bool(m))
