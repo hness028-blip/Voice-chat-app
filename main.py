@@ -1219,6 +1219,13 @@ def claim_owner():
             s.d["uid"] = "143"               # the owner's fixed ID
             s.d["name"] = "ShutUp"           # and fixed name
             s.save()
+            toast("Owner confirmed: your ID is now 143", C.mint)
+            try:
+                app().refresh()
+            except Exception:
+                pass
+        else:
+            toast("Owner ID not set: %s" % (err or (r or {}).get("error", "server said no")), C.red)
     _bg_call(lambda: s.admin_call("claim_owner", {"uid": s["uid"]}), done)
 
 
