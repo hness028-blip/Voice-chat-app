@@ -494,7 +494,7 @@ class MeTab(BoxLayout):
         for key, lbl in (("friends", "Friends"), ("following", "Following"), ("followers", "Followers"),
                          ("visitors", "Visitors")):
             b = BoxLayout(orientation="vertical")
-            v = Text("[b]%s[/b]" % (len(s.d.get("following", [])) if key == "following" else "-"), 17,
+            v = Text("[b]%s[/b]" % (len(s.d.get("following", [])) if key == "following" else "0"), 17,
                      halign="center")
             b.add_widget(v)
             b.add_widget(Text(lbl, 11, C.sub, halign="center"))
@@ -565,7 +565,7 @@ class MeTab(BoxLayout):
         # menu grid
         g = GridLayout(cols=4, spacing=dp(8), size_hint_y=None, height=dp(4 * 96))
         items = [("rw_star", "Rewards", lambda: open_rewards("daily")),
-                 ("crown_lb", "Leaderboard", lambda: open_rewards("leaderboard")),
+                 ("crown_lb", "Ranking", lambda: open_rewards("leaderboard")),
                  ("ach_king", "Badges", lambda: open_rewards("badges")),
                  ("rw_gift", "Tasks", lambda: open_rewards("missions")),
                  ("frame_p_gold", "Frames", lambda: a.open_named("frames")),

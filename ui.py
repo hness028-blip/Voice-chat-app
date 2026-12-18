@@ -98,6 +98,34 @@ def hexc(c):
     return "%02x%02x%02x" % tuple(int(v * 255) for v in c[:3])
 
 
+_GLOSS = None
+
+
+def _gloss():
+    """A soft vertical light: gentle shine at the top, slight shade at the bottom,
+    nothing in the middle - so there is no hard 'two colours' split line."""
+    global _GLOSS
+    if _GLOSS is None:
+        from kivy.graphics.texture import Texture
+        n = 64
+        buf = bytearray()
+        for y in range(n):                       # y = 0 is the bottom row
+            f = y / float(n - 1)
+            if f < 0.40:
+                a = 0.22 * (1 - f / 0.40) ** 1.6
+                buf += bytes((0, 0, 0, int(a * 255)))
+            elif f > 0.50:
+                a = 0.20 * ((f - 0.50) / 0.50) ** 1.8
+                buf += bytes((255, 255, 255, int(a * 255)))
+            else:
+                buf += bytes((255, 255, 255, 0))
+        t = Texture.create(size=(1, n), colorfmt="rgba")
+        t.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
+        t.mag_filter = t.min_filter = "linear"
+        _GLOSS = t
+    return _GLOSS
+
+
 def round_bg(widget, color, radius=dp(18), shadow=False, line=None, depth=False):
     """Give any widget a rounded colored background (and optional soft shadow).
     A see-through colour (alpha ~0) gets no shine, edge or shadow at all, so no
@@ -118,11 +146,13 @@ def round_bg(widget, color, radius=dp(18), shadow=False, line=None, depth=False)
             dr = RoundedRectangle(radius=[radius])
         col = Color(*base)
         rr = RoundedRectangle(radius=[radius])
-        lo_c = Color(*(tuple(C.two[:3]) + (0 if clear else 0.10,)))   # second colour glow, lower half
-        lo = RoundedRectangle(radius=[0, 0, radius, radius])
-        hl_c = Color(1, 1, 1, 0 if clear else 0.16)                # glossy shine, top half
-        hl = RoundedRectangle(radius=[radius, radius, 0, 0])
-        gl_c = Color(1, 1, 1, 0 if clear else 0.35)                # glass edge at the top
+        hl_c = Color(1, 1, 1, 0 if clear else 1)                   # smooth shine + shade
+        try:
+            hl = RoundedRectangle(radius=[radius], texture=_gloss())
+        except Exception:
+            hl = RoundedRectangle(radius=[radius])
+            hl_c.a = 0
+        gl_c = Color(1, 1, 1, 0 if clear else 0.18)                # thin glass edge at the top
         gl = Line(width=dp(1))
         if line:
             lc = Color(*rgba(line))
@@ -133,16 +163,11 @@ def round_bg(widget, color, radius=dp(18), shadow=False, line=None, depth=False)
         if depth:
             dr.pos = (widget.x, widget.y - dp(3.5))
             dr.size = widget.size
-        big = widget.height > dp(240)              # big panels: soft shine, no hard split line
+        big = widget.height > dp(240)              # big panels: very soft light
         a = col.rgba[3]
-        hl_c.a = 0 if a < 0.05 else (0.05 if big else 0.16)
-        lo_c.a = 0 if a < 0.05 else (0.04 if big else 0.10)
-        gl_c.a = 0 if a < 0.05 else 0.35
-        top = min(widget.height * 0.5, dp(60)) if big else widget.height * 0.5
-        hl.pos = (widget.x, widget.top - top)
-        hl.size = (widget.width, top)
-        lo.pos = (widget.x, widget.y)
-        lo.size = (widget.width, top)
+        hl_c.a = 0 if a < 0.05 else (0.45 if big else 1)
+        gl_c.a = 0 if a < 0.05 else 0.18
+        hl.pos, hl.size = widget.pos, widget.size
         if widget.width > 2 * radius:
             gl.points = [widget.x + radius, widget.top - dp(1.5), widget.right - radius, widget.top - dp(1.5)]
         else:
