@@ -101,7 +101,7 @@ def _ready(name, parsed):
     def done():
         _MOVIES[name] = mv
         # keep only the last few decoded movies in memory (rest stay on the phone)
-        while len(_MOVIES) > 5:
+        while len(_MOVIES) > 24:
             _MOVIES.pop(next(iter(_MOVIES)))
         _fire(name)
     mv.make_textures(done)

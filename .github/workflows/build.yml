@@ -57,6 +57,9 @@ jobs:
             echo "No AFFI_DEBUG_KEYSTORE secret yet - using a random key"
           fi
 
+      - name: Stamp build number into the app (for the in-app updater)
+        run: echo '{"build": ${{ github.run_number }}}' > build_no.json
+
       - name: Build APK
         run: yes | buildozer -v android debug
 

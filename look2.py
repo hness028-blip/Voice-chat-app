@@ -650,21 +650,25 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
 
     # nameplates
     npc = section_card("Nameplate")
-    npc.height = dp(84)
+    npc.height = dp(96)
     nr = BoxLayout(size_hint_y=None, height=dp(30), spacing=dp(10))
     plates = []
     if fam:
         plates.append(("Family Leader" if me else "Family Member", (0.30, 0.15, 0.45)))
-    if me and str(s["uid"]) == "143":
-        plates.append(("Room Owner", (0.60, 0.08, 0.10)))
-    if not plates:
-        plates.append(("Newcomer", (0.20, 0.35, 0.40)))
-    nr.height = dp(44)
+    import art as _art
+    _owner = me and str(s["uid"]) == "143"
+    try:
+        import look5 as _l5n
+        _vip = _l5n.vip_lv(s) if me else max(1, min(8, level_of(exp) // 10 + 1))
+    except Exception:
+        _vip = 1
+    nr.height = dp(56)
+    nr.add_widget(_art.Art(_art.nameplate_for(_vip, sv_lv, _owner), size_hint_x=None, width=dp(150)))
     for t_, c_ in plates:
         if t_ in ("Family Leader", "Family Member"):
             import fx_real
             p_ = Image(source=fx_real.anim("nameplate_leader" if t_ == "Family Leader" else "nameplate_member"),
-                       size_hint_x=None, width=dp(150), anim_delay=0.1)
+                       size_hint_x=None, width=dp(130), anim_delay=0.1)
         else:
             p_ = pill(t_, c_, size=14, text_color=GOLD)
             p_.height = dp(28)
@@ -678,9 +682,14 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     bg_ = GridLayout(cols=5, spacing=dp(8), size_hint_y=None, height=dp(130))
     have = sv_lv
     bg_.cols = 4
-    bg_.height = dp(250)
+    bg_.height = dp(330)
+    import art as _art2
+    if me and str(s["uid"]) == "143":
+        bg_.add_widget(_art2.Art("bd_owner"))
+    if fam:
+        bg_.add_widget(_art2.Art("bd_family_elite" if me else "bd_family"))
     for k in range(1, 9):
-        im = Image(source=A + "svip%d.png" % k)
+        im = _art2.Art("badge_svip%d" % k)
         im.opacity = 1 if k <= have else 0.25
         bg_.add_widget(im)
     lvl = level_of(exp)
@@ -690,7 +699,7 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
         im = Image(source=fx_real.anim(pic), anim_delay=0.1)
         im.opacity = 1 if lvl >= need or (me and str(s["uid"]) == "143") else 0.25
         bg_.add_widget(im)
-    bdc.height = dp(300)
+    bdc.height = dp(380)
     bdc.add_widget(bg_)
     col.add_widget(bdc)
 

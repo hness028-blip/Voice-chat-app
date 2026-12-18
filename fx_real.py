@@ -215,6 +215,7 @@ def install(main):
     M = main
     from kivy.clock import Clock as _C
     _C.schedule_once(lambda dt: prefetch_all(), 8)
+    _C.schedule_once(lambda dt: __import__('art').prefetch_all(), 14)
     import data
     # gifts
     have = {g[0] for g in data.GIFTS}

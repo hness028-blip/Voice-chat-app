@@ -285,6 +285,11 @@ def install(main):
     social.install(main)
     rewards.install(main)
     home_vibe.install(main)
+    try:
+        import updater
+        updater.install(main)
+    except Exception:
+        pass
     # premium gifts: a big full-screen animation before the normal 3D gift
     R = main.RoomScreen
     old_play = R.play_gift
