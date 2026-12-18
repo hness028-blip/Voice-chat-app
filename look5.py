@@ -600,6 +600,8 @@ class MeTab(BoxLayout):
                 ("ic_msg", "Feedback & Help", lambda: feedback())]
         if s.d.get("owner_ok") or s.d.get("admin_pass"):
             rows.append(("ic_admin", "Owner Panel", lambda: a.open_named("owner")))
+        elif s.d.get("role", "") in ("Super Admin", "Manager", "Admin", "CS", "Reseller"):
+            rows.append(("ic_admin", "Staff Panel", lambda: a.open_named("staff")))
         for pic, title, fn in rows:
             r = Tap(size_hint_y=None, height=dp(48), padding=(dp(8), dp(4)), spacing=dp(12))
             r.add_widget(Image(source=A + pic + ".png", size_hint_x=None, width=dp(28), fit_mode="contain"))

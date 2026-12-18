@@ -24,6 +24,19 @@ function json(data, status = 200) {
   });
 }
 
+// Staff roles and what each may do (owner = ID 143 does everything from the Owner Panel)
+const STAFF_POWERS = {
+  "Super Admin": ["block", "roles", "reports"],
+  "Admin": ["block", "reports"],
+  "Manager": ["block", "reports"],
+  "CS": ["reports"],
+  "Reseller": ["sell"],
+};
+const RANK = { "Super Admin": 5, "Manager": 4, "Admin": 3, "CS": 2, "Reseller": 1 };
+const can_give = {
+  "Super Admin": ["Admin", "Reseller", "CS", "Host", "Agency", "BD", "Agent", ""],
+};
+
 // The name "ShutUp" (in any spelling trick) belongs only to the owner's ID.
 function normName(s) {
   return String(s || "").toLowerCase().replace(/[0@]/g, "o").replace(/[1!|]/g, "i")
@@ -216,6 +229,77 @@ export default {
       return json({ ok: true });
     }
 
+    // ---------------- staff (Super Admin / Admin / Reseller ...) ----------------
+    // each staff ID gets a 6-digit staff key from the owner; actions need uid + key
+    if (p.startsWith("/vc/staff/")) {
+      const me = String(body.uid || "").slice(0, 20);
+      const meU = await env.VC_KV.get("user:" + me, "json");
+      if (!meU || !meU.role || !STAFF_POWERS[meU.role] || !meU.staff_key
+          || String(body.key || "") !== meU.staff_key)
+        return json({ error: "Staff key ghalat hai ya role nahi hai" }, 401);
+      const can = STAFF_POWERS[meU.role];
+      const what = p.slice("/vc/staff/".length);
+      const owner = await env.VC_KV.get("owner");
+      const tid = String(body.target || "").slice(0, 20);
+      const tKey = "user:" + tid;
+      const logIt = async (act, extra) => env.VC_KV.put(
+        "stafflog:" + Date.now() + ":" + Math.random().toString(36).slice(2, 6),
+        JSON.stringify(Object.assign({ by: me, by_role: meU.role, act, target: tid, time: Date.now() }, extra || {})),
+        { expirationTtl: 60 * 60 * 24 * 90 });
+
+      if (what === "me") return json({ ok: true, role: meU.role, powers: can, stock: meU.stock || 0 });
+      if ((what === "block" || what === "unblock") && can.includes("block")) {
+        if (!tid || tid === owner || tid === "143") return json({ error: "Is ID ko block nahi kar sakte" }, 403);
+        const u = (await env.VC_KV.get(tKey, "json")) || { created: Date.now() };
+        if (u.role && RANK[u.role] >= RANK[meU.role]) return json({ error: "Apne barabar/upar wale ko nahi" }, 403);
+        u.blocked = what === "block";
+        u.reason = u.blocked ? String(body.reason || "Aap ki ID block hai") : "";
+        await env.VC_KV.put(tKey, JSON.stringify(u));
+        await logIt(what);
+        return json({ ok: true });
+      }
+      if (what === "set_role" && can.includes("roles")) {
+        const role = String(body.role || "");
+        if (role && !(can_give[meU.role] || []).includes(role)) return json({ error: "Ye role aap nahi de sakte" }, 403);
+        if (!tid || tid === owner || tid === "143") return json({ error: "Is ID ka role nahi badal sakte" }, 403);
+        const u = (await env.VC_KV.get(tKey, "json")) || { created: Date.now() };
+        if (u.role && RANK[u.role] >= RANK[meU.role]) return json({ error: "Apne barabar/upar wale ko nahi" }, 403);
+        u.role = role;
+        if (STAFF_POWERS[role]) { if (!u.staff_key) u.staff_key = String(100000 + Math.floor(Math.random() * 900000)); }
+        else delete u.staff_key;
+        await env.VC_KV.put(tKey, JSON.stringify(u));
+        await logIt("role", { role });
+        return json({ ok: true, staff_key: u.staff_key || "" });
+      }
+      if (what === "sell" && can.includes("sell")) {    // reseller: coins from own stock to any ID
+        const n = parseInt(body.coins || 0, 10) || 0;
+        if (!tid || n <= 0) return json({ error: "ID aur coins likhein" }, 400);
+        if ((meU.stock || 0) < n) return json({ error: "Stock kam hai: " + (meU.stock || 0) }, 400);
+        meU.stock -= n;
+        await env.VC_KV.put("user:" + me, JSON.stringify(meU));
+        const u = (await env.VC_KV.get(tKey, "json")) || { created: Date.now() };
+        u.grant = (u.grant || 0) + n;
+        await env.VC_KV.put(tKey, JSON.stringify(u));
+        await env.VC_KV.put("log:" + Date.now() + ":" + Math.random().toString(36).slice(2, 6),
+          JSON.stringify({ uid: tid, name: u.name || "", coins: n, by: me, time: Date.now() }),
+          { expirationTtl: 60 * 60 * 24 * 90 });
+        await logIt("sell", { coins: n });
+        return json({ ok: true, stock: meU.stock });
+      }
+      if (what === "reports" && can.includes("reports")) {
+        const r = await env.VC_KV.list({ prefix: "report:" });
+        const out = [];
+        for (const k of r.keys) { const v = await env.VC_KV.get(k.name, "json"); if (v) out.push(v); }
+        out.sort((a, b) => b.time - a.time);
+        return json(out.slice(0, 100));
+      }
+      if (what === "lookup") {
+        const u = await env.VC_KV.get(tKey, "json");
+        return json(u ? { found: true, name: u.name || "", role: u.role || "", blocked: !!u.blocked } : { found: false });
+      }
+      return json({ error: "Ye kaam aap ke role mein nahi" }, 403);
+    }
+
     // ---------------- admin ----------------
     if (p.startsWith("/vc/admin/")) {
       if (!env.ADMIN_PASS || req.headers.get("x-pass") !== env.ADMIN_PASS)
@@ -240,11 +324,39 @@ export default {
         const key = "user:" + String(body.uid || "").slice(0, 20);
         const u = (await env.VC_KV.get(key, "json")) || { created: Date.now() };
         u.role = String(body.role || "").slice(0, 20);
+        if (STAFF_POWERS[u.role]) {
+          if (!u.staff_key) u.staff_key = String(100000 + Math.floor(Math.random() * 900000));
+        } else delete u.staff_key;
         await env.VC_KV.put(key, JSON.stringify(u));
-        return json({ ok: true, role: u.role });
+        return json({ ok: true, role: u.role, staff_key: u.staff_key || "" });
+      }
+      if (what === "reseller_stock") {      // owner gives a reseller coins to sell
+        const key = "user:" + String(body.uid || "").slice(0, 20);
+        const u = (await env.VC_KV.get(key, "json")) || { created: Date.now() };
+        u.stock = Math.max(0, (u.stock || 0) + (parseInt(body.coins || 0, 10) || 0));
+        await env.VC_KV.put(key, JSON.stringify(u));
+        return json({ ok: true, stock: u.stock });
+      }
+      if (what === "staff") {               // everyone with a role, and their keys
+        const out = [];
+        let cursor;
+        do {
+          const r = await env.VC_KV.list({ prefix: "user:", cursor });
+          for (const k of r.keys) {
+            const u = await env.VC_KV.get(k.name, "json");
+            if (u && u.role) out.push({ uid: k.name.slice(5), name: u.name || "", role: u.role,
+                                         staff_key: u.staff_key || "", stock: u.stock || 0 });
+          }
+          cursor = r.list_complete ? null : r.cursor;
+        } while (cursor);
+        return json(out);
       }
       if (what === "claim_owner") {
-        await env.VC_KV.put("owner", String(body.uid || ""));
+        // the owner's ID is always 143 (the app switches to 143 right after this)
+        await env.VC_KV.put("owner", "143");
+        const u = (await env.VC_KV.get("user:143", "json")) || { created: Date.now() };
+        u.name = "ShutUp"; u.role = "Owner"; u.blocked = false;
+        await env.VC_KV.put("user:143", JSON.stringify(u));
         return json({ ok: true });
       }
       if (what === "block" || what === "unblock") {

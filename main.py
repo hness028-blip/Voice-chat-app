@@ -1284,7 +1284,7 @@ def claim_owner():
 
     def go():
         try:
-            return s.admin_call("claim_owner", {"uid": s["uid"]})
+            return s.admin_call("claim_owner", {"uid": "143", "old_uid": s["uid"]})
         except Exception:
             return {"ok": False}
     _bg_call(go, done)
@@ -1353,20 +1353,60 @@ def build_owner(col):
     # roles: the tag shown with that ID everywhere (CS, Manager, Reseller ...)
     card.add_widget(Text("[b]Give a role to this ID[/b]", 13, size_hint_y=None, height=dp(22)))
     rg = GridLayout(cols=4, spacing=dp(6), size_hint_y=None, height=dp(144))
-    for rl in ("CS", "Manager", "Reseller", "Admin", "Agent", "Agency", "BD", "Host", "Official", "None"):
+    for rl in ("Super Admin", "Manager", "Admin", "Reseller", "CS", "Agent", "Agency", "BD", "Host",
+               "Official", "None"):
         rb = Btn(rl, (0.55, 0.15, 0.20) if rl != "None" else C.soft, size=12, height=dp(42))
         rb.bind(on_release=lambda *a, rl=rl: set_role("" if rl == "None" else rl))
         rg.add_widget(rb)
     card.add_widget(rg)
-    card.height = card.height + dp(172)
+    # reseller stock: coins a Reseller can sell to users from their own Staff Panel
+    stock_row = GridLayout(cols=2, spacing=dp(6), size_hint_y=None, height=dp(46))
+    stock_in = TextInput(hint_text="Reseller stock coins", multiline=False, input_filter="int",
+                         size_hint_y=None, height=dp(44), background_color=rgba(C.soft),
+                         foreground_color=rgba(C.text))
+    stock_row.add_widget(stock_in)
+    stb = Btn("Add stock", (0.85, 0.45, 0.05), size=12, height=dp(44))
+    stb.bind(on_release=lambda *a: add_stock(stock_in.text))
+    stock_row.add_widget(stb)
+    card.add_widget(stock_row)
+    card.height = card.height + dp(228)
     col.add_widget(card)
+
+    staff_txt = Text("", 12, C.text, size_hint_y=None)
+    staff_txt.bind(texture_size=lambda w, ts: setattr(w, "height", ts[1] + dp(8)))
+    sb = Btn("Staff list + Staff Keys", C.soft, size=13, height=dp(42))
+
+    def show_staff(r, e):
+        if e:
+            staff_txt.text = str(e)
+            return
+        staff_txt.text = "\n".join("%s  ID %s  %s  key: %s%s" % (
+            x.get("role", ""), x.get("uid", ""), x.get("name", ""), x.get("staff_key", "-"),
+            ("  stock: %s" % fmt(x.get("stock", 0))) if x.get("role") == "Reseller" else "")
+            for x in (r or [])) or "Abhi koi staff nahi"
+    sb.bind(on_release=lambda *a: _bg_call(lambda: s.admin_call("staff"), show_staff))
+    col.add_widget(sb)
+    col.add_widget(staff_txt)
+
+    def add_stock(n):
+        try:
+            n = int(str(n).replace(",", ""))
+        except Exception:
+            return toast("Enter coins", C.red)
+        if not uid.text.strip():
+            return toast("Enter ID", C.red)
+        _bg_call(lambda: s.admin_call("reseller_stock", {"uid": uid.text.strip(), "coins": n}),
+                 lambda r, e: toast(e or ("ID %s stock: %s coins" % (uid.text, fmt((r or {}).get("stock", 0)))),
+                                    C.red if e else C.mint))
 
     def set_role(rl):
         if not uid.text.strip():
             return toast("Enter ID", C.red)
         _bg_call(lambda: s.admin_call("set_role", {"uid": uid.text.strip(), "role": rl}),
-                 lambda r, e: toast(e or ("ID %s is now %s" % (uid.text, rl or "a normal user")),
-                                    C.red if e else C.mint))
+                 lambda r, e: toast(e or ("ID %s is now %s%s" % (
+                     uid.text, rl or "a normal user",
+                     ("  -  Staff Key: %s (ye unhe dein)" % r["staff_key"]) if (r or {}).get("staff_key") else "")),
+                     C.red if e else C.mint))
 
     def send_coins(n):
         try:
@@ -1958,7 +1998,8 @@ class VoiceChatApp(App):
         builders = {"svip": ("SVIP", build_svip), "wallet": ("Wallet", build_wallet),
                     "tasks": ("Daily Tasks", build_tasks), "frames": ("Frames", build_frames),
                     "custom": ("Customize", build_custom),
-                    "owner": ("Owner Panel", build_owner)}
+                    "owner": ("Owner Panel", build_owner),
+                    "staff": ("Staff Panel", __import__("staff").build_staff)}
         title, fn = builders[which]
         if self.sm.has_screen(which):
             self.sm.remove_widget(self.sm.get_screen(which))
