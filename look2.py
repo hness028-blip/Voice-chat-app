@@ -163,7 +163,7 @@ TAG_COL = {"Lucky": (0.25, 0.70, 0.35), "New": (0.30, 0.75, 0.20), "Effect": (0.
 
 # CP (relationship) types: only people with that CP can get its gifts
 CP_TYPES = [("couple", "Couple", (0.95, 0.25, 0.45)), ("brother", "Brother", (0.20, 0.45, 0.95)),
-            ("sister", "Sister", (0.85, 0.35, 0.85)), ("bestie", "Best Friend", (0.10, 0.70, 0.55)),
+            ("sister", "Sister", (0.85, 0.35, 0.85)), ("bestie", "Best Friend", (0.18, 0.76, 0.29)),
             ("cousin", "Cousin", (0.95, 0.60, 0.15)), ("relative", "Relative", (0.55, 0.40, 0.25))]
 CP_NAME = {k: n for k, n, c in CP_TYPES}
 CP_COL = {k: c for k, n, c in CP_TYPES}

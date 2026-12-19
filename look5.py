@@ -240,7 +240,19 @@ def user_card(name, uid="", svip=0, room=None, seat=None):
     info.add_widget(u.Text("[b]%s[/b]" % (name or "User"), 16, wrap=False, shorten=True,
                            size_hint_y=None, height=dp(24)))
     idrow = BoxLayout(size_hint_y=None, height=dp(22), spacing=dp(6))
-    idl = u.Text("ID %s" % (uid or "-"), 12, M.C.sub, wrap=False, size_hint_x=None, width=dp(110))
+    if svip or is_owner_id(uid):
+        # SVIP / owner: gold ID crest + red number with a light sweeping across it
+        idl = u.Text("[b][color=f2b51e][i]ID[/i][/color]  [color=e01818]%s[/color][/b]" % (uid or "-"), 15, (1, 1, 1),
+                     wrap=False, size_hint_x=None, width=dp(130), outline_width=1, outline_color=(1, 0.78, 0.2, 0.9))
+        try:
+            from kivy.animation import Animation as _An
+            _a = _An(outline_color=(1, 0.95, 0.6, 1), duration=0.6) + _An(outline_color=(1, 0.6, 0.1, 0.5), duration=0.6)
+            _a.repeat = True
+            _a.start(idl)
+        except Exception:
+            pass
+    else:
+        idl = u.Text("ID %s" % (uid or "-"), 12, M.C.sub, wrap=False, size_hint_x=None, width=dp(110))
     idrow.add_widget(idl)
     if uid:
         cp = u.Btn("Copy", M.C.soft, size=10, size_hint=(None, None), width=dp(52), height=dp(22),

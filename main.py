@@ -2316,6 +2316,13 @@ except Exception:
     import traceback as _tb7
     print(_tb7.format_exc())
 
+try:
+    import cp_link  # noqa: E402  (heart-line between CP partners on the mic)
+    cp_link.install(sys.modules[__name__])
+except Exception:
+    import traceback as _tb8
+    print(_tb8.format_exc())
+
 if __name__ == "__main__":
     try:
         VoiceChatApp().run()
