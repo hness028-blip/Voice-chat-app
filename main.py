@@ -136,7 +136,7 @@ class Seat(BoxLayout):
         self.wave = Image(source=A + "ring_wave.png", size_hint=(None, None),
                           size=(dp(64), dp(64)), pos_hint=mid, opacity=0)
         self.disc = Image(source=self._skin(False), size_hint=(None, None),
-                          size=(dp(62), dp(62)), pos_hint={"center_x": 0.5, "center_y": 0.55})
+                          size=(dp(54), dp(54)), pos_hint={"center_x": 0.5, "center_y": 0.55})
         self.pic = Image(source=A + "seat_gold.png", size_hint=(None, None),
                          size=(dp(32), dp(32)), pos_hint={"center_x": 0.5, "center_y": 0.55})
         self.emo = Image(source=A + "emo_smile.png", size_hint=(None, None),
@@ -165,15 +165,18 @@ class Seat(BoxLayout):
         self.add_widget(pill)
 
     def _skin(self, on):
-        sk = app().store.d.get("seat_skin", "glassmic")
-        if sk == "gold":
-            sk = "glassmic"          # default empty seat: glass mic circle (like the big apps)
+        sk = app().store.d.get("seat_skin", "armchair")
+        if sk in ("gold", "glassmic"):
+            sk = "armchair"          # default empty seat: the gold armchair, same look/size as the NO.1 throne
         if not on and getattr(self, "n", 0) == 1:
             sk = "throne"            # seat NO.1 = the host's royal throne
         return A + "seatskin_%s%s.png" % (sk, "_on" if on else "")
 
     def refresh_skin(self):
         self.disc.source = self._skin(self.user is not None)
+        # the armchair / throne pictures already contain the chair: hide the extra chair icon
+        sk = self.disc.source
+        self.pic.opacity = 0 if (self.user is None and ("armchair" in sk or "throne" in sk)) else 1
 
     def _place(self, *a):          # kept for older callers; layout does the centring now
         pass
@@ -1983,7 +1986,10 @@ class VoiceChatApp(App):
             self.store["coins"] = max(0, self.store["coins"] - take)
             toast("-%s coins taken back by admin" % fmt(take), C.red)
             self.refresh()
-        if r.get("name_denied") and r.get("name"):
+        if r.get("name_denied") and r.get("name") and self.store.d.get("owner_ok"):
+            claim_owner()                     # the owner is always ShutUp: tell the server again, keep the name
+            self.store["name"] = "ShutUp"
+        elif r.get("name_denied") and r.get("name"):
             self.store["name"] = r["name"]
             toast("The name ShutUp is reserved for the owner - your name was changed", C.red)
             self.refresh()

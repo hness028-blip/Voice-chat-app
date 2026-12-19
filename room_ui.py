@@ -205,31 +205,53 @@ def seat_menu(room, seat):
         return
     opts = []
     if seat is room.my_seat:
-        title = "Seat %d (you)" % seat.n
-        opts.append(("Mic chhoro", M.C.red, lambda: room.leave_mic()))
+        title = "Mic %d" % seat.n
+        opts.append(("Leave the Mic", M.C.red, lambda: room.leave_mic()))
         opts.append(("Mute mic" if not getattr(room, "muted", False) else "Unmute mic",
-                     M.C.two, lambda: toggle_mute(room)))
-        opts.append(("Send emoji", M.C.main, lambda: open_emoji_panel(room)))
+                     None, lambda: toggle_mute(room)))
+        opts.append(("Send emoji", None, lambda: open_emoji_panel(room)))
+        opts.append(("Send gift", None, lambda: room.open_gifts()))
+        opts.append(("Profile", None, lambda: room.open_profile(seat)))
     else:
-        title = "Seat %d" % seat.n
+        title = "Mic %d" % seat.n
         is_locked = seat.n in locked(room)
         if is_locked and not (owner or room.is_supervisor()):
             M.toast("The owner has locked this seat", M.C.red)
             return
-        if room.my_seat is None:
-            opts.append(("Take a mic seat", M.C.mint, lambda: room.take_seat(seat)))
-        else:
-            opts.append(("Take this seat", M.C.mint, lambda: room.take_seat(seat)))
+        opts.append(("Take the Mic", None, lambda: room.take_seat(seat)))
         if owner or room.is_supervisor():
-            opts.append(("Unlock seat" if is_locked else "Lock seat", M.C.two,
-                         lambda: toggle_lock(room, seat)))
-        opts.append(("Invite someone", M.C.main, lambda: invite(room)))
-    mv, box = M.sheet(title, 0.18 + 0.075 * len(opts))
+            opts.append(("Unlock" if is_locked else "Lock", None, lambda: toggle_lock(room, seat)))
+            opts.append(("Lock all Mic", None, lambda: lock_all(room)))
+        opts.append(("Invite", None, lambda: invite(room)))
+    # small dark glass menu, one thin row per choice (like the reference apps)
+    from kivy.uix.modalview import ModalView
+    rowh = dp(46)
+    mv = ModalView(size_hint=(0.94, None), height=rowh * len(opts) + dp(64), background="",
+                   background_color=(0, 0, 0, 0.35), auto_dismiss=True,
+                   pos_hint={"center_x": 0.5, "y": 0.02})
+    box = M.vbox(spacing=dp(2), padding=(dp(10), dp(8)))
+    M.round_bg(box, (0.08, 0.06, 0.12, 0.96), dp(22), line=(1.0, 0.78, 0.30, 0.8))
+    box.add_widget(M.Text("[b]%s[/b]" % title, 14, (1.0, 0.82, 0.45), halign="center",
+                          size_hint_y=None, height=dp(30)))
     for txt, col, fn in opts:
-        b = M.Btn(txt, col, size=15, height=dp(48))
-        b.bind(on_release=lambda *a, f=fn: (mv.dismiss(), f()))
-        box.add_widget(b)
+        r = M.BoxLayout(size_hint_y=None, height=rowh, padding=(dp(14), 0))
+        M.round_bg(r, (1, 0.45, 0.45, 0.18) if col is M.C.red else (1, 1, 1, 0.07), dp(14))
+        r.add_widget(M.Text("[b]%s[/b]" % txt, 15, (1, 0.55, 0.55) if col is M.C.red else (1, 1, 1),
+                            halign="center"))
+        r.bind(on_touch_down=lambda w, t, f=fn: w.collide_point(*t.pos) and (mv.dismiss(), f()) and None)
+        box.add_widget(r)
+    mv.add_widget(box)
     mv.open()
+
+
+def lock_all(room):
+    lst = locked(room)
+    for st in getattr(room, "seats", []):
+        if st.user is None and st.n not in lst:
+            lst.append(st.n)
+    M.toast("All empty mics locked", M.C.mint)
+    M.app().store.save()
+    paint_locks(room)
 
 
 def toggle_lock(room, seat):
