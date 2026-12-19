@@ -246,12 +246,20 @@ class Seat(BoxLayout):
             fr = app().store.d.get("frame", "") if me else ""
             if not fr and svip >= 1:
                 fr = "pulse_svip%d" % min(8, int(svip))      # SVIP's own moving crown frame
+            elif not fr and me:
+                try:
+                    import look5
+                    _v = look5.vip_lv(app().store)
+                    if _v > 0:
+                        fr = "pulse_vipx%d" % min(8, _v)      # VIP's moving winged frame
+                except Exception:
+                    pass
             if fr:
                 self.frame.source = A + ("frame_%s.zip" if str(fr).startswith("pulse_") else "frame_%s.png") % fr
                 self.frame.anim_delay = 1 / 12.0
                 self.frame.opacity = 1
-                big = str(fr).startswith("pulse_svip")
-                self.frame.size = (dp(108), dp(108)) if big else (dp(86), dp(86))
+                big = str(fr).startswith("pulse_svip") or str(fr).startswith("pulse_vipx")
+                self.frame.size = (dp(150), dp(150)) if str(fr).startswith("pulse_vipx") else ((dp(108), dp(108)) if big else (dp(86), dp(86)))
                 self.pic.size = (dp(48), dp(48)) if big else (dp(46), dp(46))
                 self.halo.opacity = 0 if big else self.halo.opacity
             else:
@@ -988,10 +996,17 @@ class MeTab(BoxLayout):
         av.add_widget(pic)
         frm = None
         fr_id = s.d.get("frame") or (("pulse_svip%d" % min(lv, 8)) if lv else "")   # SVIP: moving crown frame
+        if not fr_id:
+            try:
+                import look5
+                if look5.vip_lv(s) > 0:
+                    fr_id = "pulse_vipx%d" % min(8, look5.vip_lv(s))
+            except Exception:
+                pass
         if fr_id:
             pic.size = (dp(62), dp(62))
             frm = Image(source=A + ("frame_%s.zip" if str(fr_id).startswith("pulse_") else "frame_%s.png") % fr_id, size_hint=(None, None),
-                        size=(dp(140), dp(140)) if str(fr_id).startswith("pulse_svip") else (dp(112), dp(112)), anim_delay=1 / 12.0)
+                        size=(dp(190), dp(190)) if str(fr_id).startswith("pulse_vipx") else ((dp(140), dp(140)) if str(fr_id).startswith("pulse_svip") else (dp(112), dp(112))), anim_delay=1 / 12.0)
             av.add_widget(frm)
 
         def place(*a):
