@@ -170,6 +170,7 @@ def tic_tac_toe():
             status.text = "Player %s wins!" % w
         elif w == "X":
             status.text = "You win!"
+            __import__("art").show_win("You win!")
             reward(30 if st["mode"] == "easy" else 80, 15 if st["mode"] == "easy" else 30,
                    "Game: Tic Tac Toe win")
         else:
@@ -453,6 +454,7 @@ def spin_wheel():
             s.save()
             reward(c_, x_, "Daily Spin: %s" % lbl)
             go.text = "You won %s! Come back tomorrow" % lbl
+            __import__("art").show_win("You won %s!" % lbl, purple=True)
             go.set_color(C.soft)
             st["busy"] = False
         an.bind(on_complete=done)

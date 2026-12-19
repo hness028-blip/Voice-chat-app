@@ -191,6 +191,8 @@ def run_all(dt):
                    ("svga_real_badge", lambda: a.room.fx.add_widget(__import__("svga_player").SvgaView("badge_flame", loops=1, size_hint=(None, None), size=(150, 150)))),
                    ("art_owner", lambda: a.room.fx.add_widget(__import__("art").Art("bd_owner", size_hint=(None, None), size=(120, 120)))),
                    ("art_np", lambda: a.room.fx.add_widget(__import__("art").Art("np_dragon_ruby", size_hint=(None, None), size=(200, 75)))),
+                   ("art_win", lambda: __import__("art").show_win("You win!")),
+                   ("seat_preview", lambda: __import__("store5").play_preview("seatskin_throne", "seat", svga="seat_throne")),
                    ("fx_bluedragon_svga", lambda: __import__("fx_real").play(a.room, "fx_car_bluedragon", label="svga")),
                    ("frame_vip4", lambda: (a.store.d.update({"frame": "pulse_vip4"}), __import__("look5").my_profile_page())),
                    ("fx_crown", lambda: a.room.play_gift("fx_crown_icon", 1, 99999, 0)),

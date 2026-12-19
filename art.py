@@ -14,7 +14,8 @@ NP_SVIP = {5: "np_dragon_emerald", 6: "np_dragon_blue", 7: "np_dragon_ruby", 8: 
 ALL = (list(NP_VIP.values()) + list(NP_SVIP.values()) +
        ["bd_owner", "bd_family", "bd_family_emerald", "bd_family_amethyst",
         "bd_family_elite", "bd_family_elite_sapphire", "bd_family_elite_amethyst"] +
-       ["badge_vip%d" % k for k in range(1, 9)] + ["badge_svip%d" % k for k in range(1, 9)])
+       ["badge_vip%d" % k for k in range(1, 9)] + ["badge_svip%d" % k for k in range(1, 9)] +
+       ["win_banner", "win_banner_purple"])
 
 
 def nameplate_for(vip, svip, owner=False):
@@ -29,6 +30,8 @@ def still(name):
     p = A + name + ".png"
     if os.path.exists(p):
         return p
+    if name.startswith("seat_") and os.path.exists("assets/seatskin_%s.png" % name[5:]):
+        return "assets/seatskin_%s.png" % name[5:]
     return "assets/badges/" + name.replace("badge_", "") + ".png"
 
 
@@ -59,3 +62,30 @@ def prefetch_all():
         svga_player.prefetch(ALL)
     except Exception:
         pass
+
+
+def show_win(text, purple=False):
+    """Big moving WIN banner over the screen (games, lucky box, spin)."""
+    try:
+        from kivy.clock import Clock
+        from kivy.core.window import Window
+        from kivy.metrics import dp
+        from kivy.uix.label import Label
+        from kivy.uix.modalview import ModalView
+        mv = ModalView(size_hint=(1, 1), background="", background_color=(0, 0, 0, 0.45))
+        fl = FloatLayout()
+        W = Window.width
+        h = W * 0.95 * 262 / 700.0
+        fl.add_widget(Art("win_banner_purple" if purple else "win_banner", size_hint=(None, None),
+                          size=(W * 0.95, h), pos_hint={"center_x": 0.5, "center_y": 0.55}))
+        fl.add_widget(Label(text="[b]%s[/b]" % text, markup=True, font_size=dp(17), color=(1, 0.93, 0.7, 1),
+                            outline_width=2, outline_color=(0, 0, 0, 1), halign="center",
+                            size_hint=(None, None), size=(W * 0.34, h * 0.5),
+                            pos_hint={"center_x": 0.56, "center_y": 0.55}, text_size=(W * 0.34, None)))
+        mv.add_widget(fl)
+        mv.bind(on_touch_down=lambda *a: mv.dismiss())
+        mv.open()
+        Clock.schedule_once(lambda dt: mv.dismiss(), 3.2)
+    except Exception:
+        import traceback
+        traceback.print_exc()

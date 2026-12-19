@@ -223,7 +223,7 @@ def user_card(name, uid="", svip=0, room=None, seat=None):
     if room is not None and seat is not None and not me:
         more = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(8))
         try:
-            if room.is_owner():
+            if room.can_move_mics() and not room.protected(seat):
                 k = u.Btn("Remove from mic", M.C.soft, size=11, height=dp(32))
                 k.bind(on_release=lambda *a: (mv.dismiss(), room.remove_from_mic(seat)))
                 more.add_widget(k)

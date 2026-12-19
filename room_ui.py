@@ -213,14 +213,14 @@ def seat_menu(room, seat):
     else:
         title = "Seat %d" % seat.n
         is_locked = seat.n in locked(room)
-        if is_locked and not owner:
+        if is_locked and not (owner or room.is_supervisor()):
             M.toast("The owner has locked this seat", M.C.red)
             return
         if room.my_seat is None:
             opts.append(("Take a mic seat", M.C.mint, lambda: room.take_seat(seat)))
         else:
             opts.append(("Take this seat", M.C.mint, lambda: room.take_seat(seat)))
-        if owner:
+        if owner or room.is_supervisor():
             opts.append(("Unlock seat" if is_locked else "Lock seat", M.C.two,
                          lambda: toggle_lock(room, seat)))
         opts.append(("Invite someone", M.C.main, lambda: invite(room)))
@@ -484,38 +484,63 @@ def room_lock(room):
 
 
 def admins(room):
+    """Room staff: up to 6 supervisors and up to 200 admins (owner only)."""
     if not owner_only(room):
         return
     s = M.app().store
-    lst = s.d.setdefault("admins", {}).setdefault(str(room.rid), [])
+    sup = s.d.setdefault("admins", {}).setdefault(str(room.rid), [])          # supervisors (max 6)
+    adm = s.d.setdefault("room_admins", {}).setdefault(str(room.rid), [])     # admins (max 200)
     ppl = [x for x in room.seats if x.user and x is not room.my_seat]
-    mv, box = M.sheet("Administrator", 0.55)
-    box.add_widget(M.Text("Supervisors: %d / 6   (tap a person on mic to add / remove)" % len(lst), 13, M.C.sub,
-                          size_hint_y=None, height=dp(30)))
+    mv, box = M.sheet("Administrator", 0.7)
+    box.add_widget(M.Text("Supervisors: %d / 6     Admins: %d / 200" % (len(sup), len(adm)), 13, M.C.sub,
+                          size_hint_y=None, height=dp(26)))
+
+    def flip(lst, nm, cap, label):
+        if nm in lst:
+            lst.remove(nm)
+            room.say_sys("%s is no longer %s" % (nm, label))
+        else:
+            if len(lst) >= cap:
+                M.toast("Only %d %ss allowed - remove one first" % (cap, label), M.C.red)
+                return
+            lst.append(nm)
+            room.say_sys("%s is now %s" % (nm, label))
+        s.save()
+        mv.dismiss()
+        admins(room)
+
     col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
     col.bind(minimum_height=col.setter("height"))
+    add = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+    ti = TextInput(hint_text="Name or ID to add as admin", multiline=False, font_size=dp(14),
+                   background_color=(1, 1, 1, 0.08), foreground_color=(1, 1, 1, 1))
+    ab = M.Btn("Add admin", M.C.main, M.C.white, 13, size_hint_x=None, width=dp(100), height=dp(44))
+    ab.bind(on_release=lambda *a: ti.text.strip() and flip(adm, ti.text.strip(), 200, "admin"))
+    add.add_widget(ti)
+    add.add_widget(ab)
+    col.add_widget(add)
+    names = []
     for st in ppl:
-        on = st.user in lst
-        b = M.Btn(("[Admin]  " if on else "") + st.user, M.C.main if on else M.C.soft,
-                  M.C.white if on else M.C.text, 14, height=dp(44))
-
-        def flip(*a, nm=st.user):
-            if nm in lst:
-                lst.remove(nm)
-                room.say_sys("%s is no longer admin" % nm)
-            else:
-                if len(lst) >= 6:
-                    M.toast("Only 6 supervisors allowed - remove one first", M.C.red)
-                    return
-                lst.append(nm)
-                room.say_sys("%s is now supervisor" % nm)
-            s.save()
-            mv.dismiss()
-        b.bind(on_release=flip)
-        col.add_widget(b)
-    if not ppl:
-        col.add_widget(M.Text("No one else on mic", 13, M.C.sub, size_hint_y=None,
-                              height=dp(40)))
+        names.append(st.user)
+    for nm in adm + sup:
+        if nm not in names:
+            names.append(nm)
+    for nm in names:
+        r = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+        tag = ("[Sup] " if nm in sup else "") + ("[Admin] " if nm in adm else "")
+        r.add_widget(M.Text(tag + nm, 14, M.C.text, wrap=False, shorten=True))
+        b1 = M.Btn("Supervisor", M.C.main if nm in sup else M.C.soft, M.C.white if nm in sup else M.C.text, 12,
+                   size_hint_x=None, width=dp(96), height=dp(40))
+        b1.bind(on_release=lambda *a, nm=nm: flip(sup, nm, 6, "supervisor"))
+        b2 = M.Btn("Admin", M.C.two if nm in adm else M.C.soft, M.C.white if nm in adm else M.C.text, 12,
+                   size_hint_x=None, width=dp(76), height=dp(40))
+        b2.bind(on_release=lambda *a, nm=nm: flip(adm, nm, 200, "admin"))
+        r.add_widget(b1)
+        r.add_widget(b2)
+        col.add_widget(r)
+    if not names:
+        col.add_widget(M.Text("No one else on mic - add an admin by name or ID above", 13, M.C.sub,
+                              size_hint_y=None, height=dp(40)))
     box.add_widget(M.scroll(col))
     mv.open()
 

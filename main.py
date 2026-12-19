@@ -443,12 +443,14 @@ class RoomScreen(Screen):
         s = app().store
         if seat.user is not None:
             return
+        was_on_mic = self.my_seat is not None
         if self.my_seat:
             self.my_seat.set_user(None)
         seat.set_user(s["name"], s.svip(), me=True)
         self.my_seat = seat
-        # mute stays as it was: changing seat never turns the mic back on
-        self.muted = bool(getattr(self, "muted", False))
+        # sitting down opens the mic; changing seat keeps your own mute.
+        # Only you can unmute yourself - nobody else (owner, admin, supervisor) can.
+        self.muted = bool(getattr(self, "muted", False)) if was_on_mic else False
         s.task("mic")
         if self.real_voice():
             self.voice.sit(seat.n)
@@ -509,13 +511,30 @@ class RoomScreen(Screen):
     def is_owner(self):
         return str(self.rid) == str(app().store["uid"])
 
+    def is_supervisor(self):
+        s = app().store
+        return s["name"] in s.d.get("admins", {}).get(str(self.rid), [])
+
+    def can_move_mics(self):
+        """Owner and the 6 supervisors can change mics (remove / lock seats). Nobody can unmute anyone."""
+        return self.is_owner() or self.is_supervisor()
+
+    def protected(self, seat):
+        """The room owner's and the app owner's (ID 143 / ShutUp) mic can't be touched by anyone."""
+        nm = (seat.user or "")
+        owner_name = self.title.split(" Room")[0] if getattr(self, "title", "") else ""
+        return nm in ("ShutUp",) or (owner_name and nm == owner_name) or getattr(seat, "uid", "") in ("143",)
+
     def remove_from_mic(self, seat):
-        if not self.is_owner():
-            toast("Only the room owner can remove someone from mic", C.red)
+        if not self.can_move_mics():
+            toast("Only the room owner or a supervisor can change mics", C.red)
+            return
+        if self.protected(seat):
+            toast("Nobody can change the owner's mic", C.red)
             return
         name = seat.user
         seat.set_user(None)
-        self.say_sys("Owner removed %s from mic" % name)
+        self.say_sys("%s removed %s from mic" % ("Owner" if self.is_owner() else "Supervisor", name))
 
     def report_user(self, seat):
         mv, box = sheet("Complaint: " + seat.user, 0.5)

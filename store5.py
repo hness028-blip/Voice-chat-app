@@ -29,7 +29,11 @@ CARS = [("car1", "Golden Cruiser", "vehicle_1", 2999), ("car2", "Sky Jet", "vehi
         ("car3", "Royal Ride", "vehicle_3", 2500), ("car4", "Night Racer", "vehicle_4", 2300),
         ("car5", "Star Glider", "vehicle_5", 1600), ("car6", "Crown Coach", "vehicle_6", 4100),
         ("car7", "Luxury Yacht", "vehicle_yacht", 5200), ("car8", "Golden Jet", "vehicle_jet", 3600)]
-SEATS = [("emerald", "Emerald Seat", 377), ("ice", "Ice Seat", 377), ("purple", "Lavender Seat", 377),
+SEATS = [("armchair", "Gold Armchair", 577), ("armchair_rose", "Rose Armchair", 577),
+         ("armchair_silver", "Silver Armchair", 577), ("armchair_sapphire", "Sapphire Armchair", 577),
+         ("throne", "Royal Throne", 999), ("throne_ruby", "Ruby Throne", 999),
+         ("throne_emerald", "Emerald Throne", 999), ("throne_violet", "Violet Throne", 999),
+         ("emerald", "Emerald Seat", 377), ("ice", "Ice Seat", 377), ("purple", "Lavender Seat", 377),
          ("ruby", "Ruby King Seat", 777)]
 WAVES = [("w_gold", "Golden Star Ring", (1.0, 0.82, 0.30), 777),
          ("w_purple", "Purple Orbit", (0.62, 0.45, 1.0), 677),
@@ -160,8 +164,28 @@ def item_tile(pic, name, price_txt, on_tap, badge="", play=None):
     return w
 
 
-def play_preview(pic, kind, key=None):
+def play_preview(pic, kind, key=None, svga=None):
     """Car: its real moving entry (SVGA / sheet) on loop. Others: pop, turn and shine."""
+    if svga:
+        try:
+            import os
+            import svga_player
+            if os.path.exists("svga/%s.svga" % svga) or svga_player.is_ready(svga) or True:
+                from kivy.uix.modalview import ModalView
+                mv = ModalView(size_hint=(1, 1), background="", background_color=(0, 0, 0, 0.75))
+                fl = FloatLayout()
+                import art
+                W = Window.width
+                fl.add_widget(art.Art(svga, size_hint=(None, None), size=(W * 0.8, W * 0.8),
+                                      pos_hint={"center_x": 0.5, "center_y": 0.55}))
+                fl.add_widget(Text("Tap anywhere to close", 12, (1, 1, 1, 0.6), halign="center", size_hint=(1, None),
+                                   height=dp(24), pos_hint={"x": 0, "y": 0.08}))
+                mv.add_widget(fl)
+                mv.bind(on_touch_down=lambda *a: mv.dismiss())
+                mv.open()
+                return
+        except Exception:
+            traceback.print_exc()
     try:
         import fx_real
         fx = fx_real.CAR_FX.get(key) if key else None
@@ -361,7 +385,7 @@ def build_store(col):
                 g.add_widget(item_tile("seatskin_%s_on" % sk, nm, "%s/day" % fmt(pd),
                                        lambda key=key, nm=nm, pd=pd: buy_item(key, nm, pd, "seat"),
                                        "%d days left" % days_left(key) if owned(key) else "",
-                                       play=lambda sk=sk: play_preview("seatskin_%s_on" % sk, "seat")))
+                                       play=lambda sk=sk: play_preview("seatskin_%s" % sk, "seat", svga="seat_" + sk)))
         elif tab == "Mic Wave":
             for key, nm, colr, pd in WAVES:
                 t = item_tile("ring_wave", nm, "%s/day" % fmt(pd),
