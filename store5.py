@@ -61,10 +61,16 @@ WAVES = [("w_gold", "Golden Star Ring", (1.0, 0.82, 0.30), 777),
          ("w_purple", "Purple Orbit", (0.62, 0.45, 1.0), 677),
          ("w_peach", "Soft Halo", (1.0, 0.62, 0.42), 577),
          ("w_aqua", "Aqua Pulse", (0.30, 1.0, 0.92), 577)]
-CARDS = [("card_love", "CP Love Card", "gift_heart", 20777, "Make a CP without paying coins"),
-         ("card_sep", "CP Separation Card", "gift_rose", 4000, "End one CP"),
-         ("card_bro", "Brother Relation Card", "gift_star", 10000, "Make a Brother CP without coins"),
-         ("card_bsep", "Brother Separation Card", "gift_clover", 3000, "End a Brother CP")]
+# CP cards: one per CP type, all different prices (Love highest). VIBE coins: $1 = 14,000, so every
+# price is 10x Second's ($1 = 1,400) - the same money in both apps.
+CARDS = [("card_love", "Love CP Card", "gift_heart", 207777, "Make a Love CP without paying coins"),
+         ("card_bro", "Brother Card", "gift_star", 129999, "Make a Brother CP"),
+         ("card_sis", "Sister Card", "gift_v_teddy", 109999, "Make a Sister CP"),
+         ("card_bff", "Best Friend Card", "gift_star", 88888, "Make a Best Friend CP"),
+         ("card_cousin", "Cousin Card", "gift_clover", 66666, "Make a Cousin CP"),
+         ("card_rel", "Relative Card", "gift_crown", 49999, "Make a Relative CP"),
+         ("card_sep", "Love Separation Card", "gift_rose", 52000, "End a Love CP"),
+         ("card_bsep", "Relation Separation Card", "gift_clover", 29999, "End any other CP")]
 TIERS = [(1, 9, (0.20, 0.80, 0.60), "rw_star"), (10, 19, (0.25, 0.70, 0.98), "gift_diamond"),
          (20, 29, (0.98, 0.50, 0.20), "badge_crown"), (30, 39, (0.80, 0.25, 0.85), "badge_flame"),
          (40, 49, (0.92, 0.20, 0.30), "badge_wealth"), (50, 59, (0.55, 0.30, 0.95), "ach_gem"),
@@ -885,11 +891,11 @@ def install(main):
             try:
                 if look2 and n == look2.CP_COST:
                     b = self.d.setdefault("bag", {})
-                    for k in ("card_love", "card_bro"):
+                    for k in ("card_love", "card_bro", "card_sis", "card_bff", "card_cousin", "card_rel"):
                         if 0 < (b.get(k, 0) or 0) < 1e9:
                             b[k] -= 1
                             self.save()
-                            toast("Used your %s" % ("CP Love Card" if k == "card_love" else "Brother Card"))
+                            toast("Used your %s" % next((c[1] for c in CARDS if c[0] == k), "CP card"))
                             return True
             except Exception:
                 pass
