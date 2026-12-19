@@ -102,85 +102,180 @@ def open_events():
     mv.open()
 
 
+INK = (0.16, 0.10, 0.06)
+SOFT = (0.54, 0.48, 0.43)
+TEAL = (0.07, 0.71, 0.65)
+COUNTRIES = [("Hot", ""), ("Pakistan", "PK"), ("India", "IN"), ("UAE", "AE"), ("Saudi", "SA"), ("Turkey", "TR")]
+FRAMES = ["gold", "amethyst", "rose", "crystal", "emerald"]
+NOTICES = ["Welcome everyone!", "Be kind, enjoy the music", "Shayari every night", "Games and fun all day",
+           "New friends welcome", "Party time!"]
+
+
+def _gradient(widget, cols):
+    """Soft vertical gradient behind a widget (top colour first)."""
+    from kivy.graphics.texture import Texture
+    tex = Texture.create(size=(1, len(cols)), colorfmt="rgb")
+    buf = bytes([int(c * 255) for col in reversed(cols) for c in col])
+    tex.blit_buffer(buf, colorfmt="rgb", bufferfmt="ubyte")
+    with widget.canvas.before:
+        Color(1, 1, 1, 1)
+        r = Rectangle(texture=tex)
+    widget.bind(pos=lambda w, *a: setattr(r, "pos", w.pos), size=lambda w, *a: setattr(r, "size", w.size))
+
+
+def room_row(nm, rid, flag, cover, fire, lv, frame, notice, on_join):
+    """One room line like the big apps: framed picture, name, flag + level + Room:ID, notice, fire."""
+    from look2 import Tap
+    tint = {"gold": (1, 0.96, 0.86, 1), "amethyst": (0.95, 0.92, 1, 1), "rose": (1, 0.93, 0.95, 1),
+            "crystal": (0.92, 0.96, 1, 1)}.get(frame, (1, 1, 1, 1))
+    r = Tap(size_hint_y=None, height=dp(96), padding=(dp(2), dp(2), dp(10), dp(2)), spacing=dp(8))
+    round_bg(r, tint, dp(18), shadow=True)
+    pic = FloatLayout(size_hint_x=None, width=dp(92))
+    pic.add_widget(Image(source=A + cover, fit_mode="cover", size_hint=(0.72, 0.72),
+                         pos_hint={"center_x": 0.5, "center_y": 0.5}))
+    pic.add_widget(Image(source=A + "rframe_%s.png" % frame, size_hint=(1, 1), pos_hint={"x": 0, "y": 0}))
+    r.add_widget(pic)
+    info = BoxLayout(orientation="vertical", padding=(0, dp(8)))
+    info.add_widget(Text("[b]%s[/b]" % nm, 16, INK, wrap=False, shorten=True))
+    line = BoxLayout(spacing=dp(6))
+    line.add_widget(Text("[b]%s[/b]" % flag, 11, (1, 1, 1), size_hint_x=None, width=dp(30), halign="center"))
+    round_bg(line.children[0], (0.10, 0.55, 0.25, 1), dp(6))
+    lvl = Text("[b]%d[/b]" % lv, 11, (1, 1, 1), size_hint_x=None, width=dp(34), halign="center")
+    round_bg(lvl, (0.13, 0.55, 0.95, 1), dp(9))
+    line.add_widget(lvl)
+    line.add_widget(Text("Room:%s" % rid, 13, TEAL, wrap=False, shorten=True))
+    info.add_widget(line)
+    bottom = BoxLayout(spacing=dp(6))
+    bottom.add_widget(Text(notice, 12, SOFT, wrap=False, shorten=True))
+    f = Text("%d" % fire, 11, SOFT, size_hint_x=None, width=dp(48), halign="center")
+    round_bg(f, (0, 0, 0, 0.07), dp(10))
+    bottom.add_widget(f)
+    info.add_widget(bottom)
+    r.add_widget(info)
+    r.bind(on_release=lambda *a: on_join())
+    return r
+
+
+def top_cards():
+    """Wealth / CP / Family TOP1 cards."""
+    row = BoxLayout(size_hint_y=None, height=dp(96), spacing=dp(8))
+    for title, col in (("Wealth", (0.55, 0.36, 0.08, 1)), ("CP", (0.70, 0.08, 0.32, 1)),
+                       ("Family", (0.70, 0.17, 0.08, 1))):
+        b = BoxLayout(orientation="vertical", padding=(dp(6), dp(6)))
+        round_bg(b, col, dp(14), line=(1.0, 0.82, 0.40, 1))
+        b.add_widget(Text("[b]%s[/b]" % title, 14, (1, 0.93, 0.75), halign="center", size_hint_y=None, height=dp(22)))
+        b.add_widget(Image(source=A + "badge_crown.png" if title == "Wealth" else A + "rw_star.png"))
+        b.add_widget(Text("[b]TOP 1[/b]", 11, (1, 0.85, 0.45), halign="center", size_hint_y=None, height=dp(16)))
+        row.add_widget(b)
+    return row
+
+
+def gift_banner():
+    b = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(96), padding=(dp(10), dp(8)))
+    round_bg(b, (0.55, 0.08, 0.08, 1), dp(18), line=(1.0, 0.83, 0.42, 1), shadow=True)
+    b.add_widget(Text("[b]Come and get your[/b]", 17, (1, 0.93, 0.65), halign="center"))
+    b.add_widget(Text("[b]Custom Gift ![/b]", 28, (1, 0.80, 0.25), halign="center"))
+    return b
+
+
 class HomeTab(BoxLayout):
     def __init__(self, **kw):
         super().__init__(orientation="vertical", **kw)
         a = M.app()
         s = a.store
         import social
-        col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(12),
-                        padding=(dp(12), dp(4), dp(12), dp(12)))
-        col.bind(minimum_height=col.setter("height"))
-        # search bar
+        _gradient(self, [(1.0, 0.69, 0.40), (1.0, 0.85, 0.68), (1.0, 0.95, 0.90), (1.0, 0.97, 0.94)])
+        st = {"tab": 1, "country": 0}
+        # top tabs: My  Popular  New  Video   + home + search
+        head = BoxLayout(size_hint_y=None, height=dp(52), padding=(dp(12), dp(4), dp(8), 0), spacing=dp(14))
+        tabs = []
+        for i, nm in enumerate(["My", "Popular", "New", "Video"]):
+            t = Btn(nm, (0, 0, 0, 0), text_color=INK, size=14, size_hint=(None, None), width=dp(72), height=dp(40))
+            t.bind(on_release=lambda *x, i=i: pick_tab(i))
+            tabs.append(t)
+            head.add_widget(t)
+        head.add_widget(Widget())
         from look2 import Tap
-        sb = Tap(size_hint_y=None, height=dp(46), padding=(dp(14), dp(8)), spacing=dp(10))
-        round_bg(sb, (0.24, 0.17, 0.46, 0.6), dp(23))
-        sb.add_widget(Image(source=A + "ic_search.png", size_hint_x=None, width=dp(22), opacity=0.8))
-        sb.add_widget(Text("Search people by ID", 13, C.sub))
-        sb.bind(on_release=lambda *x: social.search_user())
-        col.add_widget(sb)
-        # three big cards
-        row = BoxLayout(size_hint_y=None, height=dp(120), spacing=dp(10))
-        row.add_widget(big_card("New Friends", "emo_v1", (1.0, 0.55, 0.35, 0.95),
-                                lambda: social.my_profile_lists("friends")))
-        row.add_widget(big_card("Games", "g_spin", (0.85, 0.35, 0.95, 0.95), lambda: a.home.show("Games")))
-        row.add_widget(big_card("Events", "rw_star", (0.30, 0.50, 1.0, 0.95), open_events))
-        col.add_widget(row)
-        col.add_widget(M.banner_carousel())
-        # my room
-        mine = Tap(size_hint_y=None, height=dp(66), padding=(dp(10), dp(6)), spacing=dp(10))
-        round_bg(mine, C.card, dp(18))
-        mine.add_widget(Image(source=A + "vw_logo.png", size_hint_x=None, width=dp(54)))
-        mb = BoxLayout(orientation="vertical")
-        mb.add_widget(Text("[b]My Room[/b]", 15, wrap=False))
-        mb.add_widget(Text("%s  |  ID %s" % (s["room_name"], s["uid"]), 12, C.sub, wrap=False, shorten=True))
-        mine.add_widget(mb)
-        go = Btn("ENTER", PINK, size=12, size_hint=(None, None), width=dp(76), height=dp(38))
-        go.bind(on_release=lambda *x: a.enter_room(s["room_name"], s["uid"], s["seats"]))
-        mine.add_widget(go)
-        mine.bind(on_release=lambda *x: a.enter_room(s["room_name"], s["uid"], s["seats"]))
-        col.add_widget(mine)
-        # top rooms pill
-        tp = Tap(size_hint_y=None, height=dp(44), padding=(dp(16), dp(6)))
-        round_bg(tp, (0.75, 0.35, 1.0, 0.9), dp(22))
-        tp.add_widget(Text("[b]Top Rooms[/b]", 15))
-        tp.add_widget(Text(">", 18, halign="right"))
-        tp.bind(on_release=lambda *x: fill("All", top=True))
-        col.add_widget(tp)
-        # category tabs (scroll sideways)
-        tsv = ScrollView(do_scroll_y=False, size_hint_y=None, height=dp(40), bar_width=0)
-        trow = BoxLayout(size_hint_x=None, spacing=dp(6))
-        trow.bind(minimum_width=trow.setter("width"))
-        btns = {}
-        for c_ in CATS:
-            b = Btn(c_, PINK if c_ == "All" else (0.24, 0.17, 0.46, 0.6), size=12, size_hint=(None, None),
-                    width=dp(96), height=dp(36))
-            b.bind(on_release=lambda *x, c_=c_: fill(c_))
-            btns[c_] = b
-            trow.add_widget(b)
-        tsv.add_widget(trow)
-        col.add_widget(tsv)
-        grid = GridLayout(cols=2, spacing=dp(10), size_hint_y=None)
-        grid.bind(minimum_height=grid.setter("height"))
-        col.add_widget(grid)
+        for ic, fn in (("nav_home", lambda: a.enter_room(s["room_name"], s["uid"], s["seats"])),
+                       ("ic_search", social.search_user)):
+            b = Tap(size_hint=(None, None), size=(dp(40), dp(40)))
+            b.add_widget(Image(source=A + ic + ".png", color=(0.16, 0.10, 0.06, 1)))
+            b.bind(on_release=lambda *x, fn=fn: fn())
+            head.add_widget(b)
+        self.add_widget(head)
 
-        def fill(cat, top=False):
-            for k, b in btns.items():
-                b.set_color(PINK if k == cat else (0.24, 0.17, 0.46, 0.6))
-            grid.clear_widgets()
+        col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10),
+                        padding=(dp(12), dp(4), dp(12), dp(90)))
+        col.bind(minimum_height=col.setter("height"))
+        top_part = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10))
+        top_part.bind(minimum_height=top_part.setter("height"))
+        top_part.add_widget(gift_banner())
+        top_part.add_widget(top_cards())
+        col.add_widget(top_part)
+        # country chips
+        csv = ScrollView(do_scroll_y=False, size_hint_y=None, height=dp(40), bar_width=0)
+        crow = BoxLayout(size_hint_x=None, spacing=dp(8))
+        crow.bind(minimum_width=crow.setter("width"))
+        chips = []
+        for i, (nm, code) in enumerate(COUNTRIES):
+            c = Tap(size_hint=(None, None), width=dp(96), height=dp(36))
+            c.add_widget(Text(("%s  %s" % (code, nm)) if code else "[b]Hot[/b]", 13, INK, halign="center", wrap=False))
+            c.bind(on_release=lambda *x, i=i: pick_country(i))
+            chips.append(c)
+            crow.add_widget(c)
+        csv.add_widget(crow)
+        col.add_widget(csv)
+        rows = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10))
+        rows.bind(minimum_height=rows.setter("height"))
+        col.add_widget(rows)
+
+        def paint():
+            for i, t in enumerate(tabs):
+                t.set_color((1, 1, 1, 0.55) if i == st["tab"] else (0, 0, 0, 0))
+            for i, c in enumerate(chips):
+                c.canvas.before.clear()
+                round_bg(c, (1, 1, 1, 1), dp(18), line=TEAL + (1,) if i == st["country"] else (0.93, 0.89, 0.85, 1))
+
+        def fill():
+            paint()
+            rows.clear_widgets()
+            top_part.opacity = 0 if st["tab"] == 0 else 1
+            top_part.height = 0 if st["tab"] == 0 else top_part.minimum_height
+            if st["tab"] == 3:
+                rows.add_widget(Text("Video rooms: open a room and tap Menu > Video", 13, SOFT,
+                                     size_hint_y=None, height=dp(60), halign="center"))
+                return
             rnd = random.Random(7)
-            rooms = [(k, r, rnd.randint(8, 160)) for k, r in enumerate(ROOMS)]
-            if top:
-                rooms.sort(key=lambda x: -x[2])
-            if cat != "All":
-                rooms = [x for x in rooms if x[1][3] == cat]
-            if not rooms:
-                grid.add_widget(Text("No rooms here yet", 13, C.sub, size_hint_y=None, height=dp(40)))
-            for k, (nm, n, flag, ct, cover), online in rooms:
+            lst = []
+            for k, (nm, n, flag, ct, cover) in enumerate(ROOMS):
+                fire = rnd.randint(80, 2400)
+                lst.append((k, nm, n, flag, cover, fire))
+            if st["tab"] == 0:
+                lst = []
+                rows.add_widget(room_row(s["room_name"], s["uid"], "PK", "vibe_bg.jpg", 0, 1, "gold",
+                                         "My room", lambda: a.enter_room(s["room_name"], s["uid"], s["seats"])))
+            elif st["tab"] == 1:
+                lst.sort(key=lambda x: -x[5])
+            code = COUNTRIES[st["country"]][1]
+            if code:
+                lst = [x for x in lst if x[3] == code]
+            if st["tab"] != 0 and not lst:
+                rows.add_widget(Text("No rooms here yet", 13, SOFT, size_hint_y=None, height=dp(40), halign="center"))
+            for k, nm, n, flag, cover, fire in lst:
                 rid = str(880100 + k)
-                grid.add_widget(room_card(nm, rid, flag, cover, online, ct,
-                                          lambda nm=nm, rid=rid, n=n: a.enter_room(nm, rid, n)))
-        fill("All")
+                lv = 1 + fire // 300
+                rows.add_widget(room_row(nm, rid, flag, cover, fire, lv, FRAMES[min(4, max(0, 4 - lv // 2))],
+                                         NOTICES[k % len(NOTICES)],
+                                         lambda nm=nm, rid=rid, n=n: a.enter_room(nm, rid, n)))
+
+        def pick_tab(i):
+            st["tab"] = i
+            fill()
+
+        def pick_country(i):
+            st["country"] = i
+            fill()
+        fill()
         sv = ScrollView(do_scroll_x=False, bar_width=0)
         sv.add_widget(col)
         self.add_widget(sv)
