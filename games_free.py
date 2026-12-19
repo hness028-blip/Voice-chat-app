@@ -39,7 +39,7 @@ def reward(coins=0, xp=0, why=""):
     """Give a free reward and keep it in the reward history."""
     s = M.app().store
     if coins:
-        s.add(coins)
+        s.add_free(coins)
     if xp:
         s.d["xp"] = int(s.d.get("xp", 0)) + int(xp)
     st = s.d.setdefault("game_stats", {})

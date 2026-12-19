@@ -418,7 +418,7 @@ class RoomScreen(Screen):
         chat_card.add_widget(self.chat_sv)
         b.add_widget(chat_card)
         self.say_sys("Welcome to the room! Be kind and respect everyone.")
-        if s.svip() >= 2:
+        if s.svip() >= 2 and not s.hidden():
             self.say_sys("SVIP%d %s joined the room!" % (s.svip(), s["name"]))
 
         b.add_widget(room_ui.bottom_bar(self))
@@ -972,7 +972,7 @@ class FamilyTab(BoxLayout):
     def checkin(self, today):
         s = app().store
         s["checkin"] = today
-        s.add(500)
+        s.add_free(500)
         s["family_exp"] = s["family_exp"] + 100
         toast("+500 coins, +100 EXP", C.mint)
         app().refresh()
@@ -980,7 +980,7 @@ class FamilyTab(BoxLayout):
     def claim(self, key, coins):
         s = app().store
         s["family_claimed"] = s["family_claimed"] + [key]
-        s.add(coins)
+        s.add_free(coins)
         toast("+%s coins mile!" % fmt(coins), C.mint)
         app().refresh()
 
@@ -1408,6 +1408,17 @@ def build_owner(col):
     stats = Text("Loading...", 14, C.text, size_hint_y=None)
     col.add_widget(stats)
 
+    # owner's invisible mode: visit rooms and profiles without being seen
+    hb = Btn("Hide my ID: %s" % ("ON" if s.hidden() else "OFF"), C.main if s.hidden() else C.soft, size=14, height=dp(46))
+
+    def _hide(*a):
+        s.d["hidden"] = 0 if s.hidden() else 1
+        s.save()
+        hb.text = "Hide my ID: %s" % ("ON" if s.hidden() else "OFF")
+        toast("Invisible mode ON - nobody sees you come in" if s.hidden() else "Invisible mode OFF", C.mint)
+    hb.bind(on_release=_hide)
+    col.add_widget(hb)
+
     # ---- one ID: coins / block ----
     card = Card(orientation="vertical", size_hint_y=None, height=dp(300), spacing=dp(6))
     card.add_widget(Text("[b]Actions by ID[/b]", 16, size_hint_y=None, height=dp(24)))
@@ -1805,7 +1816,7 @@ def build_tasks(col):
 
             def claim(*a, k=key, c=coins):
                 s["tasks_claimed"] = s["tasks_claimed"] + [k]
-                s.add(c)
+                s.add_free(c)
                 toast("+%s coins" % fmt(c), C.mint)
                 app().open_named("tasks")
             b.bind(on_release=claim)

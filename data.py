@@ -143,7 +143,7 @@ class Store:
                 self.d["first_bonus_used"] = 0
             self.d["demo_wiped"] = 1
         if self.d.get("owner_ok"):           # owner: ID 143 + name ShutUp, always
-            self.d["uid"], self.d["name"] = "143", "ShutUp"
+            self.d["uid"], self.d["name"] = "143", "SHUT UP"
         elif self.d.get("uid") == "143":     # nobody else may hold 143
             self.d["uid"] = str(random.randint(100000, 999999))
         here = os.path.dirname(os.path.abspath(__file__))
@@ -272,6 +272,16 @@ class Store:
 
     def add(self, n):
         self["coins"] = self.d["coins"] + int(n)
+
+    def hidden(self):
+        """owner's invisible mode: no visitor mark, no 'joined' announcement"""
+        return bool(self.d.get("owner_ok") and self.d.get("hidden"))
+
+    def add_free(self, n):
+        """Free gold (daily check-in, tasks, family claim, free games, free lucky box): CLOSED.
+        Gold only from the owner or a reseller. The owner can open it again (admin setting free_gold)."""
+        if self.d.get("owner_ok") or (getattr(self, "admin", {}) or {}).get("free_gold"):
+            self.add(n)
 
     # ----- SVIP -----
     def svip(self):

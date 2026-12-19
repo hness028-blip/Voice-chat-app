@@ -397,7 +397,7 @@ def user_card(name, uid="", svip=0, room=None, seat=None):
         if uid.isdigit():
             try:                                                   # still records my visit on the server
                 st = S()
-                M._bg_call(lambda: st._post("/vc/user", {"uid": uid, "me": st["uid"]}), lambda r, e: None)
+                M._bg_call(lambda: st._post("/vc/user", {"uid": uid, "me": "" if st.hidden() else st["uid"]}), lambda r, e: None)
             except Exception:
                 pass
     full.bind(on_release=open_full)

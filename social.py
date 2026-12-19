@@ -437,7 +437,7 @@ def user_profile(uid, name=None):
         fb.set_color(C.soft if r.get("i_follow") else PINK)
 
     def load():
-        bg(lambda: post("/vc/user", {"uid": uid, "me": s["uid"]}),
+        bg(lambda: post("/vc/user", {"uid": uid, "me": "" if s.hidden() else s["uid"]}),
            lambda r, e: show(r if (r and not e) else {"found": False, "i_follow": st["r"].get("i_follow")}))
 
     def toggle(*a):

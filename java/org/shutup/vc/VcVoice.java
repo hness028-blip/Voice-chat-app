@@ -134,7 +134,14 @@ public class VcVoice {
         synchronized (users) { users.clear(); }
         curChannel = channel;
         curUid = uid;
+        // only people on a seat open the phone's mic; listeners never hold it
+        engine.enableLocalAudio(onMic);
         int r = engine.joinChannel(token, channel, uid, o);
+        if (r == -17) {               // still inside an old channel: leave cleanly and try once more
+            engine.leaveChannel();
+            try { Thread.sleep(900); } catch (InterruptedException ignored) {}
+            r = engine.joinChannel(token, channel, uid, o);
+        }
         if (r != 0) err = "join " + r;
         // a muted mic stays muted after changing seat
         engine.muteLocalAudioStream(muted);
@@ -145,7 +152,10 @@ public class VcVoice {
     }
 
     public static void leave() {
-        if (engine != null) engine.leaveChannel();
+        if (engine != null) {
+            engine.leaveChannel();
+            engine.enableLocalAudio(false);   // give the mic back to the phone (other apps can use it)
+        }
         curChannel = "";
         if (appCtx != null) VcKeep.stop(appCtx);
         joined = false;

@@ -416,7 +416,7 @@ def lucky_box(room):
     try:
         M.games_free.reward(won, 5, "Free Lucky Box")
     except Exception:
-        s.add(won)
+        s.add_free(won)
 
 
 def start_pk(room):

@@ -589,7 +589,7 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
 
     # name, level, country, online
     nm_row = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
-    _own = (me and str(s["uid"]) == "143") or name == "ShutUp"
+    _own = (me and str(s["uid"]) == "143") or name in ("ShutUp", "SHUT UP")
     nm_lbl = Text(M.owner_name_markup(30) if _own else "[b]%s[/b]" % name.upper(), 26, (0.45, 0.80, 1.0) if not sv_lv else GOLD,
                   wrap=False, size_hint_x=None, outline_width=1, outline_color=(0, 0, 0, 0.6))
     nm_lbl.texture_update()
