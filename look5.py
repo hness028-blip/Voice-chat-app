@@ -196,8 +196,8 @@ def chips_row(items, height=dp(22)):
 def my_chips(s):
     lv = s.svip()
     items = []
-    if is_owner_id(s["uid"]):
-        items.append(chip("ID %s" % s["uid"], (0.85, 0.62, 0.05)))
+    if is_owner_id(s["uid"]) or s.d.get("pretty_id"):
+        items.append(chip("ID %s" % s["uid"], (0.85, 0.10, 0.16)))     # special ID: red like AYOME
     if lv:
         items.append(_svip_img(lv))
     if vip_lv(s) > 0:
@@ -207,7 +207,11 @@ def my_chips(s):
         items.append(chip(s.d["family"][:10], (0.20, 0.50, 0.80)))
     if is_owner_id(s["uid"]):
         items += [chip("OWNER", (0.80, 0.08, 0.08)), chip("CEO", (0.85, 0.58, 0.05))]
+    seen = {"OWNER", "CEO"} if is_owner_id(s["uid"]) else set()
     for r in _roles_sorted([s.d.get("role", "")] + list(s.d.get("roles", []) or [])):
+        if str(r).upper() in seen:           # never show OWNER / CEO (or any role) twice
+            continue
+        seen.add(str(r).upper())
         items.append(chip(r, ROLE_COL.get(r, (0.35, 0.30, 0.65))))
     return items
 
@@ -670,7 +674,7 @@ class MeTab(BoxLayout):
         # light lavender page (like AYOME, a little different colour than Second's warm orange) - never dark
         from kivy.graphics import Rectangle
         with self.canvas.before:
-            self._bgr = Rectangle(source=A + "me_bg_lavender.png", pos=self.pos, size=self.size)
+            self._bgr = Rectangle(source=A + "me_bg_warm.png", pos=self.pos, size=self.size)   # AYOME warm
         self.bind(pos=lambda *x: setattr(self._bgr, "pos", self.pos), size=lambda *x: setattr(self._bgr, "size", self.size))
         col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10),
                         padding=(dp(12), dp(6), dp(12), dp(90)))
@@ -690,7 +694,20 @@ class MeTab(BoxLayout):
         nr.add_widget(go)
         inf.add_widget(nr)
         idr = BoxLayout(size_hint_y=None, height=dp(22), spacing=dp(6))
-        idl = u.Text("[b]ID %s[/b]" % s["uid"], 15, INK, wrap=False, size_hint_x=None, width=dp(110))
+        special = str(s["uid"]) == "143" or bool(s.d.get("pretty_id"))
+        if special:
+            # special ID (owner / bought): red glowing pill like AYOME, breathing light
+            idl = u.Text("[b]  ID %s  [/b]" % s["uid"], 15, (1, 1, 1), wrap=False, size_hint_x=None, width=dp(120))
+            u.round_bg(idl, (0.85, 0.12, 0.18), dp(11), line=(1, 0.75, 0.55, 1))
+            try:
+                from kivy.animation import Animation as _An
+                _a = _An(opacity=0.75, d=0.8) + _An(opacity=1, d=0.8)
+                _a.repeat = True
+                _a.start(idl)
+            except Exception:
+                pass
+        else:
+            idl = u.Text("[b]ID %s[/b]" % s["uid"], 15, INK, wrap=False, size_hint_x=None, width=dp(110))
         idr.add_widget(idl)
         cp = u.Btn("Copy", (1, 1, 1, 0.10), size=10, size_hint=(None, None), width=dp(46), height=dp(20), radius=dp(10))
         cp.bind(on_release=lambda *x: copy_id(s["uid"]))
