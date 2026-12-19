@@ -61,8 +61,13 @@ def make_round(img):
 
 # ---------------------------------------------------------------- emoji on the photo
 def show_emoji(seat, e):
-    src = e if e.endswith(".png") else (A + "emo_%s.png" % e if not e.startswith("emo_") else A + e + ".png")
+    src = e if e.endswith(".png") or e.endswith(".zip") else (A + "emo_%s.png" % e if not e.startswith("emo_") else A + e + ".png")
+    import os as _os
+    if src.endswith(".png") and _os.path.exists(src[:-4] + ".zip"):
+        src = src[:-4] + ".zip"
     em = seat.emo
+    if src.endswith(".zip"):
+        em.anim_delay = 0.07
     em.source = src
     em.pos_hint = {"center_x": 0.5, "center_y": 0.55}     # right over the photo
     Animation.cancel_all(em)

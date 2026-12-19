@@ -244,6 +244,10 @@ class Seat(BoxLayout):
         self.heart.text = fmt(self.hearts)
 
     def show_emoji(self, e):
+        if not e.endswith(".zip"):                    # every emoji has an animated twin (emo_*.zip)
+            base = e[:-4] if e.endswith(".png") else (e if e.startswith(A) else A + (e if e.startswith("emo_") else "emo_" + e))
+            if os.path.exists(base + ".zip"):
+                e = base + ".zip"
         if e.endswith(".zip"):
             self.emo.anim_delay = 0.1            # animated sticker (bear pack)
             self.emo.source = e
