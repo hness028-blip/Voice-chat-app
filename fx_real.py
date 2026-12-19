@@ -18,11 +18,21 @@ _SHEETS = {}
 
 # gift id -> effect sheet
 GIFT_FX = {
+    "rx_party_giftbox": "fx_party_giftbox",
+    "rx_party_soundwave": "fx_party_soundwave",
+    "rx_party_music": "fx_party_music",
+    "rx_party_confetti": "fx_party_confetti",
+    "rx_party_lantern": "fx_party_lantern",
     "rx_hearts": "fx_hearts", "rx_chest": "fx_chest", "rx_lion": "fx_lion",
     "rx_icelion": "fx_lion_ice", "rx_car": "fx_car_gold", "rx_rubycar": "fx_car_ruby",
     "rx_chariot": "fx_chariot_gold", "rx_crown": "fx_crown", "rx_rubycrown": "fx_rubycrown",
 }
 NEW_GIFTS = [
+    ("rx_party_giftbox", "Gift Box Pop-Up", 4999, "party_giftbox_icon"),
+    ("rx_party_soundwave", "Soundwave Hug", 2999, "party_soundwave_icon"),
+    ("rx_party_music", "Music Party", 3999, "party_music_icon"),
+    ("rx_party_confetti", "Confetti Toast", 3499, "party_confetti_icon"),
+    ("rx_party_lantern", "Cozy Lantern", 2499, "party_lantern_icon"),
     ("rx_hearts", "Love Burst", 9999, "fx_hearts_icon"),
     ("rx_chest", "Treasure Chest", 29999, "fx_chest_icon"),
     ("rx_car", "Gold Supercar", 39999, "fx_car_gold_icon"),
@@ -98,6 +108,8 @@ for _n in ["fx_car_black", "fx_car_emerald", "fx_car_gold", "fx_car_pink", "fx_c
            "fx_car_silver", "fx_chariot_gold", "fx_chariot_rose", "fx_chariot_sapphire", "fx_chariot_silver",
            "fx_chest", "fx_hearts", "fx_lion", "fx_lion_ice"]:
     SVGA_OF.setdefault(_n, _n)
+for _n in ("giftbox","soundwave","music","confetti","lantern"):
+    SVGA_OF["fx_party_" + _n] = "party_" + _n
 # his real roaring lion (both lion gifts)
 for _k in ("fx_lion", "fx_lion_ice"):
     SVGA_OF[_k] = "lion_real"
@@ -132,6 +144,8 @@ def prefetch_all():
 
 def sheet(name):
     name = SHEET_OF.get(name, name)
+    if name.startswith("fx_party_"):
+        return [], {"w": 256, "h": 256}
     if name not in _SHEETS:
         info = json.load(open(A + name + ".json"))
         tex = CoreImage(A + name + ".png").texture
@@ -182,7 +196,7 @@ def play(room, name, wide=True, loops=1, label=None):
         cy, top, bot, bh = _band(room)
         frames, info = sheet(name)
         ratio = info["h"] / float(info["w"])
-        if SVGA_OF.get(name) in ("car_real", "yacht_real", "lion_real", "lion_ice", "yacht_rose"):
+        if SVGA_OF.get(name) in ("car_real", "yacht_real", "lion_real", "lion_ice", "yacht_rose") or (SVGA_OF.get(name) or "").startswith("party_"):
             ratio = 270 / 480.0
         w = W * (1.0 if wide else 0.75)
         h = w * ratio
