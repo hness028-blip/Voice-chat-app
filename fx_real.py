@@ -294,7 +294,9 @@ def install(main):
 
         def play_gift(self, pic, n, price, won):
             if pic in by_pic:
+                # only the real moving effect - no second spinning picture behind it
                 play(self, by_pic[pic], wide=True)
+                return None
             return old_play(self, pic, n, price, won)
         R.play_gift = play_gift
     except Exception:

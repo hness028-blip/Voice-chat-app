@@ -223,24 +223,35 @@ def seat_menu(room, seat):
             opts.append(("Unlock" if is_locked else "Lock", None, lambda: toggle_lock(room, seat)))
             opts.append(("Lock all Mic", None, lambda: lock_all(room)))
         opts.append(("Invite", None, lambda: invite(room)))
-    # small dark glass menu, one thin row per choice (like the reference apps)
+    # tiny glass box right next to the tapped mic (like AYOME), not a big sheet
     from kivy.uix.modalview import ModalView
-    rowh = dp(46)
-    mv = ModalView(size_hint=(0.94, None), height=rowh * len(opts) + dp(64), background="",
-                   background_color=(0, 0, 0, 0.35), auto_dismiss=True,
-                   pos_hint={"center_x": 0.5, "y": 0.02})
-    box = M.vbox(spacing=dp(2), padding=(dp(10), dp(8)))
-    M.round_bg(box, (0.08, 0.06, 0.12, 0.96), dp(22), line=(1.0, 0.78, 0.30, 0.8))
-    box.add_widget(M.Text("[b]%s[/b]" % title, 14, (1.0, 0.82, 0.45), halign="center",
-                          size_hint_y=None, height=dp(30)))
+    from kivy.uix.floatlayout import FloatLayout
+    from kivy.core.window import Window
+    rowh, w = dp(34), dp(150)
+    h = rowh * len(opts) + dp(10)
+    mv = ModalView(size_hint=(1, 1), background="", background_color=(0, 0, 0, 0.08),
+                   auto_dismiss=True)
+    lay = FloatLayout()
+    box = M.vbox(spacing=dp(1), padding=(dp(5), dp(5)), size_hint=(None, None), size=(w, h))
+    M.round_bg(box, (0.07, 0.05, 0.11, 0.95), dp(12), line=(1.0, 0.78, 0.30, 0.7))
     for txt, col, fn in opts:
-        r = M.BoxLayout(size_hint_y=None, height=rowh, padding=(dp(14), 0))
-        M.round_bg(r, (1, 0.45, 0.45, 0.18) if col is M.C.red else (1, 1, 1, 0.07), dp(14))
-        r.add_widget(M.Text("[b]%s[/b]" % txt, 15, (1, 0.55, 0.55) if col is M.C.red else (1, 1, 1),
-                            halign="center"))
-        r.bind(on_touch_down=lambda w, t, f=fn: w.collide_point(*t.pos) and (mv.dismiss(), f()) and None)
+        r = M.BoxLayout(size_hint_y=None, height=rowh - dp(1), padding=(dp(8), 0))
+        r.add_widget(M.Text(txt, 12, (1, 0.5, 0.5) if col is M.C.red else (1, 1, 1), halign="center"))
+        r.bind(on_touch_down=lambda wd, t, f=fn: wd.collide_point(*t.pos) and (mv.dismiss(), f()) and None)
         box.add_widget(r)
-    mv.add_widget(box)
+    # place it just under the seat (or above it if there is no room), kept on screen
+    try:
+        cx, cy = seat.to_window(seat.center_x, seat.y)
+        top = seat.to_window(seat.x, seat.top)[1]
+    except Exception:
+        cx, cy, top = Window.width / 2, Window.height / 2, Window.height / 2
+    x = min(max(dp(6), cx - w / 2), Window.width - w - dp(6))
+    y = cy - h - dp(2)
+    if y < dp(10):
+        y = top + dp(2)
+    box.pos = (x, max(dp(10), min(y, Window.height - h - dp(10))))
+    lay.add_widget(box)
+    mv.add_widget(lay)
     mv.open()
 
 
