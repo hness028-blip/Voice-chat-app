@@ -190,12 +190,26 @@ class Store:
         with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
             return json.loads(r.read().decode())
 
+    def public_tags(self):
+        """What others must see on my card / seat / chat: VIP, levels, family, special ID."""
+        out = {}
+        try:
+            import look5
+            out["vip"] = look5.vip_lv(self)
+            out["wl"] = look5.wealth_lv(self)
+            out["cl"] = look5.charm_lv(self)
+        except Exception:
+            pass
+        out["fam"] = str(self.d.get("family", "") or "")[:20]
+        out["pretty"] = 1 if self.d.get("pretty_id") else 0
+        return out
+
     def ping(self):
         """Ask the owner's server: am I blocked? any coins for me? new settings?"""
         try:
             r = self._post("/vc/ping", {"uid": self.d["uid"], "name": self.d["name"],
                                         "svip": self.svip(), "coins": self.d["coins"],
-                                        "hidden": 1 if self.hidden() else 0})
+                                        "hidden": 1 if self.hidden() else 0, **self.public_tags()})
         except Exception:
             return None
         if r and isinstance(r.get("settings"), dict):

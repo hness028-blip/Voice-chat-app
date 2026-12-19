@@ -53,7 +53,7 @@ const key = "user:" + uid;
 const u = (await env.VC_KV.get(key, "json")) || { created: Date.now(), grant: 0 };
 const add = u.grant || 0;
 const take = u.take || 0;
-const old = JSON.stringify([u.name, u.svip, u.coins, u.blocked]), oldLast = u.last || 0;
+const old = JSON.stringify([u.name, u.svip, u.coins, u.blocked, u.vip, u.wl, u.cl, u.fam, u.pretty]), oldLast = u.last || 0;
 let nm = String(body.name || u.name || "").slice(0, 30);
 let denied = false;
 if (reservedName(nm)) {
@@ -62,6 +62,11 @@ if (owner !== uid) { nm = "Guest" + uid.slice(-4); denied = true; }
 }
 u.name = nm;
 u.svip = body.svip || 0;
+if (body.vip !== undefined) u.vip = Number(body.vip) || 0;
+if (body.wl !== undefined) u.wl = Number(body.wl) || 0;
+if (body.cl !== undefined) u.cl = Number(body.cl) || 0;
+if (body.fam !== undefined) u.fam = String(body.fam || "").slice(0, 20);
+if (body.pretty !== undefined) u.pretty = body.pretty ? 1 : 0;
 u.hidden = body.hidden ? 1 : 0;
 u.last = Date.now();
 u.grant = 0;
@@ -70,7 +75,7 @@ if (add) u.granted = (u.granted || 0) + add;
 if (take) u.taken = (u.taken || 0) + take;
 if (body.coins !== undefined) u.coins = body.coins;
 // free KV = 1000 writes a day: save only on a change, coins sent/taken, or every 15 min
-if (add || take || old !== JSON.stringify([u.name, u.svip, u.coins, u.blocked]) || Date.now() - oldLast > 900000)
+if (add || take || old !== JSON.stringify([u.name, u.svip, u.coins, u.blocked, u.vip, u.wl, u.cl, u.fam, u.pretty]) || Date.now() - oldLast > 900000)
 await env.VC_KV.put(key, JSON.stringify(u)).catch(() => {});
 else u.last = oldLast;
 const s = await getSettings(env);
@@ -124,6 +129,7 @@ await env.VC_KV.put("user:" + uid, JSON.stringify(u));
 }
 return json({
 found: true, uid, name: u.name || "", svip: u.svip || 0, bio: u.bio || "", role: u.role || "",
+vip: u.vip || 0, wl: u.wl || 0, cl: u.cl || 0, fam: u.fam || "", pretty: u.pretty || 0,
 gender: u.gender || "", country: u.country || "", level: u.level || 0,
 followers: fol.keys.length, following: fing.keys.length, visitors: u.visitors || 0,
 online: Date.now() - (u.last || 0) < 60000,
@@ -197,7 +203,7 @@ if (p === "/vc/names") {
 const out = {};
 for (const id of (body.uids || []).slice(0, 40)) {
 const u = await env.VC_KV.get("user:" + String(id), "json");
-out[id] = u && u.hidden ? { name: "", svip: 0, role: "", hidden: 1 } : u ? { name: u.name || "", svip: u.svip || 0, role: u.role || "" } : { name: "", svip: 0, role: "" };
+out[id] = u && u.hidden ? { name: "", svip: 0, role: "", hidden: 1 } : u ? { name: u.name || "", svip: u.svip || 0, role: u.role || "", vip: u.vip || 0, wl: u.wl || 0, cl: u.cl || 0, fam: u.fam || "", pretty: u.pretty || 0 } : { name: "", svip: 0, role: "" };
 }
 return json(out);
 }

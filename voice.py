@@ -142,7 +142,13 @@ class RoomVoice:
             return 0
 
     def fetch_names(self, ids):
-        need = [i for i in ids if i not in self.names]
+        import time as _tm
+        # names / VIP / SVIP / levels are fetched again every minute so new badges show up
+        if _tm.time() - getattr(self, "_names_at", 0) > 60:
+            self._names_at = _tm.time()
+            need = list(ids)
+        else:
+            need = [i for i in ids if i not in self.names]
         if not need:
             return
 

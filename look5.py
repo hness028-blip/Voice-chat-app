@@ -254,16 +254,26 @@ def _roles_sorted(roles):
     return sorted(set(roles), key=lambda r: ROLE_ORDER.index(r) if r in ROLE_ORDER else 99)
 
 
-def role_chips(uid, role="", svip=0, family="", roles=None):
+def role_chips(uid, role="", svip=0, family="", roles=None, vip=0, wl=0, cl=0, pretty=0):
     """Badge order: special ID, SVIP, VIP/levels, family, then roles
     (Reseller, BD, Agency, Agent, ... Supervisor, Super Admin)."""
     out = []
     if is_owner_id(uid):
         out.append(chip("ID %s" % uid, (0.85, 0.62, 0.05)))
+    elif pretty:
+        out.append(chip("ID %s" % uid, (0.85, 0.10, 0.16)))
+    if is_owner_id(uid):
+        svip, vip = 8, 8
     if svip:
         out.append(_svip_img(svip))
+    if vip:
+        out.append(vip_badge(vip))
+    if wl:
+        out.append(lv_chip("w", wl))
+    if cl:
+        out.append(lv_chip("c", cl))
     if family:
-        out.append(chip(family[:10], (0.20, 0.50, 0.80)))
+        out.append(family_badge(family))
     if is_owner_id(uid):
         out += [chip("OWNER", (0.80, 0.08, 0.08)), chip("CEO", (0.85, 0.58, 0.05)),
                 chip("Official", (0.10, 0.45, 0.85))]
@@ -359,7 +369,30 @@ def user_card(name, uid="", svip=0, room=None, seat=None):
     tags = role_chips(uid, "", svip, "")
     if me:
         tags = my_chips(s)
-    info.add_widget(chips_row(tags))
+    chip_box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(22))
+    first_row = chips_row(tags)
+    chip_box.add_widget(first_row)
+    first_row.bind(height=lambda w, h: setattr(chip_box, "height", h))
+    info.add_widget(chip_box)
+
+    def _fill(r, e):
+        # the person's newest VIP / SVIP / levels / family / role from the server
+        if not r or not r.get("found") or me:
+            return
+        try:
+            row = chips_row(role_chips(uid, r.get("role", ""), int(r.get("svip", 0) or 0), r.get("fam", ""),
+                                       vip=int(r.get("vip", 0) or 0), wl=int(r.get("wl", 0) or 0),
+                                       cl=int(r.get("cl", 0) or 0), pretty=r.get("pretty", 0)))
+            chip_box.clear_widgets()
+            chip_box.add_widget(row)
+            row.bind(height=lambda w, h: setattr(chip_box, "height", h))
+        except Exception:
+            pass
+    if uid and uid.isdigit() and not me:
+        try:
+            M._bg_call(lambda: s._post("/vc/user", {"uid": uid, "me": ""}), _fill)
+        except Exception:
+            pass
     top.add_widget(info)
     box.add_widget(top)
     acts = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(8))
@@ -558,7 +591,7 @@ def my_profile_page():
     # ---- hero header (like the big apps): banner, picture, name, ID, badges
     from kivy.graphics import Color as _Co, Rectangle as _Re, RoundedRectangle as _RR
     hero = BoxLayout(orientation="vertical", size_hint_y=None, padding=(dp(10), dp(10)), spacing=dp(8))
-    hero.bind(minimum_height=hero.setter("height"))
+    hero.bind(minimum_height=lambda w, h: setattr(w, "height", max(h, dp(118 + 30 + 36))))
     with hero.canvas.before:
         _Co(1, 1, 1, 1)
         _bg = _RR(source=A + "banner_1.png", radius=[dp(18)])
@@ -598,7 +631,19 @@ def my_profile_page():
     # badges on their own full-width rows under the picture (never over the banner text)
     chips = [w for w in my_chips(s) if not (special and isinstance(getattr(w, "text", None), str)
                                            and str(w.text).replace("[b]", "").startswith("ID "))]
-    hero.add_widget(chips_row(chips, height=dp(26)))
+    # one row that slides sideways: badges can never grow over the picture or the banner text
+    from kivy.uix.scrollview import ScrollView as _SV
+    _bsv = _SV(do_scroll_y=False, size_hint_y=None, height=dp(30), bar_width=0)
+    _brow = BoxLayout(size_hint=(None, None), height=dp(28), spacing=dp(5))
+    _brow.bind(minimum_width=_brow.setter("width"))
+    for _w in chips:
+        _w.size_hint = (None, None)
+        _w.height = dp(26)
+        if not getattr(_w, "width", 0) or _w.width < dp(40):
+            _w.width = dp(60)
+        _brow.add_widget(_w)
+    _bsv.add_widget(_brow)
+    hero.add_widget(_bsv)
     try:
         import art
         if vip_lv(s) > 0 or s.svip() >= 5 or owner:      # nameplate only once you have VIP / SVIP5+

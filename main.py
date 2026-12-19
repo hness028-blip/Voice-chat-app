@@ -371,12 +371,14 @@ class RoomScreen(Screen):
                 uid, vol = taken[st.n]
                 info = self.voice.names.get(uid) or {}
                 nm = info.get("name") or ("ID %s" % uid)
-                if getattr(st, "real_uid", None) != uid or st.user != nm:
+                sig = (nm, info.get("svip", 0), info.get("vip", 0), info.get("role", ""))
+                if getattr(st, "real_uid", None) != uid or st.user != nm or getattr(st, "_sig", None) != sig:
+                    st._sig = sig
                     st.set_user(nm, info.get("svip", 0), role=info.get("role", ""))
                     st.uid = str(uid)
                     st.real_uid = uid
                 st.ring._c.rgba = rgba(C.mint if vol > 12 else (C.gold if info.get("svip") else C.two))
-                st.halo.opacity = 1 if (vol > 12 or info.get("svip")) else 0
+                st.halo.opacity = 1 if (vol > 12 or info.get("svip") or info.get("vip")) else 0
             elif getattr(st, "real_uid", None) is not None:
                 st.set_user(None)
                 st.real_uid = None
