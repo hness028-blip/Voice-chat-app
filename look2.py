@@ -683,6 +683,14 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     except Exception:
         _vip = 0
     nr.height = dp(56)
+    try:
+        import store5 as _s5
+        _pk = s.d.get("name_plate", "") if me else ""
+        for _k, _nm, _pic, _pd in _s5.PLATES:
+            if _k == _pk and _s5.owned(_k):
+                nr.add_widget(_s5.name_plate(_pic, M.owner_name_markup(14) if _owner else name, dp(50)))
+    except Exception:
+        pass
     if _vip > 0 or sv_lv >= 5 or _owner:
         nr.add_widget(_art.Art(_art.nameplate_for(_vip, sv_lv, _owner), size_hint_x=None, width=dp(150)))
     for t_, c_ in plates:

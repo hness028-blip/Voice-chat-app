@@ -29,6 +29,25 @@ CARS = [("car1", "Golden Cruiser", "vehicle_1", 2999), ("car2", "Sky Jet", "vehi
         ("car3", "Royal Ride", "vehicle_3", 2500), ("car4", "Night Racer", "vehicle_4", 2300),
         ("car5", "Star Glider", "vehicle_5", 1600), ("car6", "Crown Coach", "vehicle_6", 4100),
         ("car7", "Luxury Yacht", "vehicle_yacht", 5200), ("car8", "Golden Jet", "vehicle_jet", 3600)]
+# owner's name plates (the name is written on the plate)
+PLATES = [("plate_bat", "Night Wing Plate", "np2_bat", 3000), ("plate_moon", "Crescent Moon Plate", "np2_moon", 2500),
+          ("plate_swan", "Black Swan Plate", "np2_swan", 3500), ("plate_rose", "Black Rose Plate", "np2_rose", 3000),
+          ("plate_crystal", "Amethyst Crystal Plate", "np2_crystal", 2500)]
+
+
+def name_plate(pic, name, h=None):
+    """a name plate with the name written on its plate"""
+    from kivy.uix.floatlayout import FloatLayout
+    h = h or dp(40)
+    box = FloatLayout(size_hint=(None, None), size=(h * 2.7, h))
+    box.add_widget(Image(source=A + pic + ".png", fit_mode="contain", size_hint=(1, 1), pos_hint={"x": 0, "y": 0}))
+    lb = Text("[b]%s[/b]" % (name or "Name")[:14], 12, (1, 0.9, 0.66), halign="center", wrap=False, shorten=True,
+              outline_width=1, outline_color=(0, 0, 0, 1), size_hint=(0.48, 0.42), pos_hint={"x": 0.40, "center_y": 0.5})
+    lb.bind(size=lambda w, *x: setattr(w, "font_size", max(dp(8), w.height * 0.62)))
+    box.add_widget(lb)
+    return box
+
+
 SEATS = [("armchair", "Gold Armchair", 577), ("armchair_green", "Emerald Velvet Armchair", 677),
          ("armchair_diamond", "Diamond Pearl Armchair", 1299), ("armchair_crown", "Red King Armchair", 999), ("armchair_rose", "Rose Armchair", 577),
          ("armchair_silver", "Silver Armchair", 577), ("armchair_sapphire", "Sapphire Armchair", 577),
@@ -393,6 +412,20 @@ def build_store(col):
                               play=lambda: play_preview("ring_wave", "wave"))
                 t.image.color = (colr[0], colr[1], colr[2], 1)
                 g.add_widget(t)
+        elif tab == "Nameplate":
+            g.cols = 2
+            for key, nm, pic, pd in PLATES:
+                t = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(120), padding=dp(6), spacing=dp(2))
+                round_bg(t, C.card, dp(14))
+                np_ = name_plate(pic, S()["name"], dp(44))
+                np_.pos_hint = {"center_x": 0.5}
+                t.add_widget(np_)
+                t.add_widget(Text("[b]%s[/b]" % nm, 11, halign="center", size_hint_y=None, height=dp(18)))
+                t.add_widget(Text(("%d days left" % days_left(key)) if owned(key) else "%s/day" % fmt(pd // 30 or 100),
+                                  10, GOLD, halign="center", size_hint_y=None, height=dp(16)))
+                from kivy.uix.behaviors import ButtonBehavior as _BB
+                t.bind(on_touch_down=lambda w, tch, key=key, nm=nm, pd=pd: w.collide_point(*tch.pos) and buy_item(key, nm, max(100, pd // 30), "plate"))
+                g.add_widget(t)
         elif tab == "Special":
             for key, nm, pic, price, info in CARDS:
                 n = int(bag().get(key, 0) or 0) if bag().get(key, 0) < 1e9 else 0
@@ -403,15 +436,15 @@ def build_store(col):
             unique_id(body)
             return
         body.add_widget(g)
-    tabs(col, ["Car", "Frame", "Seat", "Mic Wave", "Special", "Unique ID"], build,
-         {"Car": 0, "Frame": 1, "Seat": 2, "Mic Wave": 3, "Special": 4, "Unique ID": 5}.get(d.get("_store_tab"), 0))
+    tabs(col, ["Car", "Frame", "Seat", "Mic Wave", "Nameplate", "Special", "Unique ID"], build,
+         {"Car": 0, "Frame": 1, "Seat": 2, "Mic Wave": 3, "Nameplate": 4, "Special": 5, "Unique ID": 6}.get(d.get("_store_tab"), 0))
 
 
 def buy_item(key, nm, pd, kind):
     def go(days):
         if rent(key, pd, days):
             equip(key, kind)
-            S().d["_store_tab"] = {"car": "Car", "frame": "Frame", "seat": "Seat", "wave": "Mic Wave"}[kind]
+            S().d["_store_tab"] = {"car": "Car", "frame": "Frame", "seat": "Seat", "wave": "Mic Wave", "plate": "Nameplate"}[kind]
             reopen("store")
     mv, box = M.look2.panel(0.42)
     box.add_widget(Text("[b]%s[/b]" % nm, 18, (1, 1, 1), size_hint_y=None, height=dp(30)))
@@ -441,6 +474,8 @@ def equip(key, kind):
         s.d["seat_skin"] = key[len("seat_"):]
     elif kind == "wave":
         s.d["mic_wave"] = key
+    elif kind == "plate":
+        s.d["name_plate"] = key
     s.save()
     try:
         M.app().refresh()
@@ -530,8 +565,9 @@ def build_bag(col):
     names.update({"frame_" + f: (nm, "frame_" + f, "frame") for f, nm, p, n in M.FRAMES})
     names.update({"seat_" + k: (nm, "seatskin_%s_on" % k, "seat") for k, nm, pd in SEATS})
     names.update({k: (nm, "ring_wave", "wave") for k, nm, c, pd in WAVES})
+    names.update({k: (nm, pic, "plate") for k, nm, pic, pd in PLATES})
     worn = {s.d.get("car", ""), "frame_" + s.d.get("frame", ""), "seat_" + s.d.get("seat_skin", ""),
-            s.d.get("mic_wave", "")}
+            s.d.get("mic_wave", ""), s.d.get("name_plate", "")}
     for key, v in list(bag().items()):
         if key in names and owned(key):
             nm, pic, kind = names[key]
@@ -584,6 +620,8 @@ def unwear(kind):
         s.d["seat_skin"] = "gold"
     elif kind == "wave":
         s.d["mic_wave"] = ""
+    elif kind == "plate":
+        s.d["name_plate"] = ""
     s.save()
 
 
