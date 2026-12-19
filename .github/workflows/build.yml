@@ -64,7 +64,9 @@ jobs:
           printf '{"build": %s}\n' "$RUN_NO" > build_no.json
 
       - name: Build APK
-        run: yes | buildozer -v android debug
+        run: |
+          mkdir -p ~/.gradle && printf 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g\norg.gradle.workers.max=2\n' > ~/.gradle/gradle.properties
+          yes | buildozer -v android debug
 
       - name: Sign APK with the fixed key (same key every build)
         env:
