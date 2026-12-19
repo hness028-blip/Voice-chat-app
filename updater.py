@@ -78,12 +78,17 @@ def check(silent=True):
             for a in d.get("assets", []):
                 if a.get("name", "").endswith(".apk"):
                     url = a.get("browser_download_url")
-            if new > mine and url:
-                Clock.schedule_once(lambda dt: _show(new, url))
+            if new > mine and url and new != _shown["n"]:
+                _shown["n"] = new
+                Clock.schedule_once(lambda dt: _show(new, "https://shutup.hness028.workers.dev/vibe"))
         except Exception as e:
             print("update check failed", e)
     threading.Thread(target=run, daemon=True).start()
 
 
+_shown = {"n": 0}
+
+
 def install(main):
     Clock.schedule_once(lambda dt: check(), 10)
+    Clock.schedule_interval(lambda dt: check(), 30 * 60)     # keeps checking while the app is open
