@@ -260,8 +260,8 @@ def build_wallet(col):
         if tab == "Gold":
             head = FloatLayout(size_hint_y=None, height=dp(130))
             round_bg(head, (0.95, 0.62, 0.25, 0.95), dp(22), depth=True)
-            head.add_widget(Image(source=A + "coin_big.png", size_hint=(None, None), size=(dp(110), dp(110)),
-                                  pos_hint={"right": 0.98, "center_y": 0.5}))
+            head.add_widget(Image(source=A + "coin_anim.zip", anim_delay=1 / 12.0, size_hint=(None, None),
+                                  size=(dp(110), dp(110)), pos_hint={"right": 0.98, "center_y": 0.5}))   # dragon gold coin turning
             head.add_widget(Text("Gold balance", 14, (1, 1, 1), size_hint=(0.6, None), height=dp(24),
                                  pos_hint={"x": 0.05, "top": 0.92}))
             head.add_widget(Text("[b]%s[/b]" % fmt(d["coins"]), 34, (1, 1, 1), size_hint=(0.6, None),
