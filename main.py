@@ -79,6 +79,26 @@ def owner_name_markup(size=None):
     return "[font=%s]%s[color=ffc93c]SHUT UP[/color]%s[/font]" % (OWNER_FONT, sz, "[/size]" if size else "")
 
 
+# name colour that shows who someone is (app staff colour wins over room admin/supervisor)
+ROLE_HEX = {"super admin": "33f0ff", "manager": "ffa033", "admin": "9dff5c", "official": "5c95ff", "cs": "ff6fb8"}
+
+
+def role_name(name, role="", room=None):
+    r = str(role or "").lower()
+    col = ROLE_HEX.get(r)
+    if not col and room is not None:
+        try:
+            st = app().store.d
+            rid = str(getattr(room, "rid", ""))
+            if name in st.get("admins", {}).get(rid, []):
+                col = "c58cff"            # room supervisor: purple
+            elif name in st.get("room_admins", {}).get(rid, []):
+                col = "3cf0b0"            # room admin: mint
+        except Exception:
+            pass
+    return "[color=%s]%s[/color]" % (col, name) if col else name
+
+
 def name_markup(name, store):
     """Colored name for SVIP 1+."""
     if "".join(ch for ch in str(name).lower() if ch.isalpha()) == "shutup":
@@ -228,7 +248,7 @@ class Seat(BoxLayout):
             return True
         return super().on_touch_up(t)
 
-    def set_user(self, user, svip=0, me=False):
+    def set_user(self, user, svip=0, me=False, role=""):
         self.user = user
         if user is None:
             self.pic.source = A + "seat_gold.png"
@@ -245,7 +265,9 @@ class Seat(BoxLayout):
                                    else "avatar.png")
             self.pic.size = (dp(52), dp(52))
             self.ring._c.rgba = rgba(C.gold if svip >= 1 else (C.main if me else C.two))
-            self.name.text = ("[b]%s[/b]" % user) if me else user
+            _rm = getattr(self, "room", None) or getattr(app(), "room", None)
+            _nm = role_name(user, app().store.d.get("role", "") if me else role, _rm)
+            self.name.text = ("[b]%s[/b]" % _nm) if me else _nm
             fr = app().store.d.get("frame", "") if me else ""
             if not fr and svip >= 1:
                 fr = "pulse_svip%d" % min(8, int(svip))      # SVIP's own moving crown frame
@@ -335,6 +357,8 @@ class RoomScreen(Screen):
         self.voice.fetch_names([p[0] for p in ppl])
         taken = {}
         for uid, seat_no, vol in ppl:
+            if (self.voice.names.get(uid) or {}).get("hidden"):
+                continue                      # hidden owner: his seat looks empty to everyone
             if 1 <= seat_no <= len(self.seats):
                 taken[seat_no] = (uid, vol)
         for st in self.seats:
@@ -348,7 +372,7 @@ class RoomScreen(Screen):
                 info = self.voice.names.get(uid) or {}
                 nm = info.get("name") or ("ID %s" % uid)
                 if getattr(st, "real_uid", None) != uid or st.user != nm:
-                    st.set_user(nm, info.get("svip", 0))
+                    st.set_user(nm, info.get("svip", 0), role=info.get("role", ""))
                     st.uid = str(uid)
                     st.real_uid = uid
                 st.ring._c.rgba = rgba(C.mint if vol > 12 else (C.gold if info.get("svip") else C.two))

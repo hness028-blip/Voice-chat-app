@@ -197,6 +197,30 @@ class Card(BoxLayout):
 FONT_K = 1.0             # whole-app font size (0.86 was too small)
 
 
+_OWNER_COLS = [(0.86, 0.05, 0.18), (0.20, 0.42, 1.0), (0.05, 0.75, 0.42), (0.60, 0.25, 0.95), (0.95, 0.70, 0.05),
+               (0.95, 0.15, 0.55), (0.05, 0.68, 0.78), (0.98, 0.42, 0.05), (0.45, 0.30, 1.0), (0.80, 0.05, 0.30)]
+
+
+def owner_color_hex():
+    """Owner name colour: a new random dark-shiny colour every 4 s, blended smoothly,
+    with a soft slow shine (7 s)."""
+    import time as _t, random as _r, math as _m
+    ms = _t.time() * 1000
+    hold = 4000.0
+    k = int(ms // hold)
+    f = (ms % hold) / hold
+    f = f * f * (3 - 2 * f)
+    def pick(n):
+        return _OWNER_COLS[_r.Random(n * 104729 + 7).randrange(len(_OWNER_COLS))]
+    a, b = pick(k), pick(k + 1)
+    if a == b:
+        b = _OWNER_COLS[(_OWNER_COLS.index(a) + 4) % len(_OWNER_COLS)]
+    c = [a[i] + (b[i] - a[i]) * f for i in range(3)]
+    sh = max(0.0, _m.sin((ms % 7000) / 7000.0 * 2 * _m.pi)) ** 6 * 0.55   # short soft flash
+    c = [min(1.0, v + (1 - v) * sh) for v in c]
+    return "%02x%02x%02x" % tuple(int(v * 255) for v in c)
+
+
 class Text(Label):
     def __init__(self, text="", size=15, color=None, bold=False, halign="left", wrap=True, **kw):
         kw.setdefault("markup", True)
@@ -205,6 +229,18 @@ class Text(Label):
         if wrap:
             self.bind(size=lambda *a: setattr(self, "text_size", (self.width, None)))
             self.bind(texture_size=self._fit)
+        if "SHUT UP[/color]" in (text or ""):
+            from kivy.clock import Clock as _C
+            self._own_ev = _C.schedule_interval(self._own_tick, 0.12)
+
+    def _own_tick(self, dt):
+        import re as _re
+        if self.parent is None and getattr(self, "_own_seen", False):
+            self._own_ev.cancel()          # label gone: stop
+            return
+        if self.parent is not None:
+            self._own_seen = True
+        self.text = _re.sub(r"\[color=[0-9a-fA-F]{6}\]SHUT UP", "[color=%s]SHUT UP" % owner_color_hex(), self.text)
 
     def _fit(self, *a):
         if self.size_hint_y is None:
