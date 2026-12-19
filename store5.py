@@ -716,18 +716,19 @@ def build_settings(col):
     EDGE = (1.0, 0.78, 0.30, 0.95)
     FILL = (0.07, 0.05, 0.10, 1)
     SUB = (0.95, 0.80, 0.50, 1)
-    col.spacing = dp(12)
+    col.spacing = dp(6)
 
     def head(t):
-        col.add_widget(Text("[b]%s[/b]" % t, 14, (1.0, 0.62, 0.25), size_hint_y=None, height=dp(34)))
+        col.add_widget(Text("[b]%s[/b]" % t, 12, (1.0, 0.62, 0.25), size_hint_y=None, height=dp(26)))
 
     def row(title, sub="", right="", fn=None, color=None):
-        r = BoxLayout(size_hint_y=None, height=dp(74) if sub else dp(60), padding=(dp(20), dp(8)))
-        round_bg(r, FILL, dp(30), line=EDGE)
-        r.add_widget(Text(("[b]%s[/b]" % title) + (("\n[color=%s][size=13sp]%s[/size][/color]" % (
-            "%02x%02x%02x" % tuple(int(c * 255) for c in SUB[:3]), sub)) if sub else ""), 16,
+        # compact rows (smaller, thin edge) - the old ones were too big
+        r = BoxLayout(size_hint_y=None, height=dp(52) if sub else dp(42), padding=(dp(14), dp(4)))
+        round_bg(r, FILL, dp(14), line=(EDGE[0], EDGE[1], EDGE[2], 0.45))
+        r.add_widget(Text(("[b]%s[/b]" % title) + (("\n[color=%s][size=11sp]%s[/size][/color]" % (
+            "%02x%02x%02x" % tuple(int(c * 255) for c in SUB[:3]), sub)) if sub else ""), 13,
             color or (1, 1, 1)))
-        r.add_widget(Text("[b]%s[/b]" % (right or ">"), 14, SUB, halign="right", size_hint_x=0.35, wrap=False))
+        r.add_widget(Text("[b]%s[/b]" % (right or ">"), 12, SUB, halign="right", size_hint_x=0.3, wrap=False))
         if fn:
             r.bind(on_touch_down=lambda w, t: w.collide_point(*t.pos) and fn())
         col.add_widget(r)

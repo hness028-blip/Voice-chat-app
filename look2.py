@@ -1124,7 +1124,10 @@ def framed_photo(s, frame, size, pos_hint):
         make_round(ph)
     except Exception:
         pass
-    fr = Image(source=A + "frame_%s.png" % frame, size_hint=(None, None), size=(size, size), fit_mode="contain")
+    import os as _os
+    _z = A + "frame_%s.zip" % frame
+    fr = Image(source=_z if _os.path.exists(_z) else A + "frame_%s.png" % frame, anim_delay=1 / 12.0,
+               size_hint=(None, None), size=(size, size), fit_mode="contain")
     fl.add_widget(ph)
     fl.add_widget(fr)
 
@@ -1212,8 +1215,8 @@ def open_svip_page(start=None):
                  size=lambda w, *a: (setattr(pe, "pos", w.pos), setattr(pe, "size", w.size),
                                      setattr(pl, "ellipse", (w.x, w.y, w.width, w.height))))
         stage.add_widget(pod)
-        frame = "svip%d" % k
-        stage.add_widget(framed_photo(s, frame, dp(170), {"center_x": 0.5, "center_y": 0.6}))
+        frame = "pulse_svip%d" % k          # the real moving SVIP crown frame (not the old VIP-looking picture)
+        stage.add_widget(framed_photo(s, frame, dp(190), {"center_x": 0.5, "center_y": 0.6}))
         stage.add_widget(Image(source=A + "svip%d.png" % k, size_hint=(None, None),
                                size=(dp(120), dp(56)), pos_hint={"center_x": 0.5, "center_y": 0.26}))
         stage.add_widget(Text("[b]%s[/b]" % s["name"], 26, SVIP_NAMECOL[k], halign="center",
@@ -1234,7 +1237,9 @@ def open_svip_page(start=None):
             if pics[nm] is None:
                 c.add_widget(Text("[b]NAME[/b]", 22, SVIP_NAMECOL[k], halign="center"))
             else:
-                c.add_widget(Image(source=A + pics[nm] + ".png"))
+                import os as _os2
+                _zz = A + pics[nm] + ".zip"
+                c.add_widget(Image(source=_zz if _os2.path.exists(_zz) else A + pics[nm] + ".png", anim_delay=1 / 12.0))
             lb = Text("[b]%s[/b]" % nm, 13, (1, 0.95, 0.8), halign="center",
                       size_hint_y=None, height=dp(22))
             c.add_widget(lb)
