@@ -194,7 +194,7 @@ class Card(BoxLayout):
         round_bg(self, color or C.card, radius, shadow, line)
 
 
-FONT_K = 0.86            # whole-app font size (smaller, like the reference apps)
+FONT_K = 1.0             # whole-app font size (0.86 was too small)
 
 
 class Text(Label):

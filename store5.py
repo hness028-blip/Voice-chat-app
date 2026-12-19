@@ -267,12 +267,6 @@ def build_wallet(col):
             head.add_widget(Text("[b]%s[/b]" % fmt(d["coins"]), 34, (1, 1, 1), size_hint=(0.6, None),
                                  height=dp(50), pos_hint={"x": 0.05, "y": 0.18}))
             body.add_widget(head)
-            who = random.choice(["Ali", "Hina", "Sara", "Bilal", "Zara", "Usman"])
-            tick = Text("[b]%s[/b] just topped up [color=ff9a3c]%s gold[/color]" %
-                        (who, fmt(random.choice([3400, 7000, 17500, 35000]))), 12, (1, 1, 1),
-                        size_hint_y=None, height=dp(30))
-            round_bg(tick, (1, 1, 1, 0.08), dp(12))
-            body.add_widget(tick)
             first = not d.get("first_bonus_used")
             ban = BoxLayout(size_hint_y=None, height=dp(64), padding=(dp(14), dp(6)), spacing=dp(10))
             round_bg(ban, (0.35, 0.20, 0.08, 0.95), dp(20), line=GOLD)
@@ -281,11 +275,11 @@ def build_wallet(col):
                                 ("First recharge: +20% extra gold" if first else "Bonus used - thank you!"),
                                 13, (1, 1, 1)))
             body.add_widget(ban)
-            body.add_widget(Text("[b]Buy gold[/b]   (demo - Google Play payment comes with the Play Store version)",
-                                 12, C.sub, size_hint_y=None, height=dp(36)))
+            body.add_widget(Text("[b]Buy gold[/b]   US $1 = 14,000 gold. Pay the owner or an official reseller; they add the gold to your ID.",
+                                 12, C.sub, size_hint_y=None, height=dp(40)))
             g = grid(3)
             for rs, coins in M.PACKS:
-                t = Tile(A + "coin.png", fmt(coins), "Rs %s" % fmt(rs), img=dp(40), size=14,
+                t = Tile(A + "coin.png", fmt(coins), "US $%s" % fmt(rs), img=dp(40), size=14,
                          size_hint_y=None, height=dp(104))
                 t.bind(on_release=lambda *a, c=coins: buy(c))
                 g.add_widget(t)
@@ -323,6 +317,10 @@ def build_wallet(col):
 
 def buy(coins):
     s = S()
+    # no free gold: only the owner can add gold here; users buy from the owner / a reseller
+    if not s.d.get("owner_ok"):
+        toast("Online payment is coming soon. To buy gold now, contact an official reseller or the owner (ID 143).", C.gold)
+        return
     before = s.svip()
     extra = 0
     if not s.d.get("first_bonus_used"):

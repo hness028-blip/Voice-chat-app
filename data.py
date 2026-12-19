@@ -91,8 +91,8 @@ STICKERS = ["hello", "hearts", "v1", "v2", "v3", "v4", "v5", "bear_cool", "bear_
             "bear_cry", "bear_angry"]
 EMOJIS = STICKERS + ["smile", "laugh", "love", "wink", "cool", "wow", "kiss", "star", "sad", "oops"]
 
-PACKS = [  # Pakistani rupees -> coins (1,000 Rs = 50,000 coins)
-    (200, 10000), (500, 25000), (1000, 50000), (2500, 125000), (5000, 250000), (10000, 500000),
+PACKS = [  # US dollars -> coins, same rate as before (Rs 1,000 = 50,000 coins -> $1 = 14,000 coins)
+    (1, 14000), (5, 70000), (10, 140000), (25, 350000), (50, 700000), (100, 1400000),
 ]
 
 FAMILY_REWARDS = [(2, 2000), (3, 5000), (5, 20000), (8, 50000), (10, 100000)]
@@ -139,6 +139,16 @@ class Store:
                 self.d.update(json.load(f))
         except Exception:
             pass
+        # the old demo Wallet gave free coins (and SVIP) to anyone: take that back once, never from the owner
+        if not self.d.get("owner_ok") and not self.d.get("demo_wiped"):
+            free = int(self.d.get("recharged", 0) or 0)
+            if free > 0:
+                if self.d.get("first_bonus_used"):
+                    free += free // 5
+                self.d["coins"] = max(0, int(self.d.get("coins", 0) or 0) - free)
+                self.d["recharged"] = 0
+                self.d["first_bonus_used"] = 0
+            self.d["demo_wiped"] = 1
         if self.d.get("owner_ok"):           # owner: ID 143 + name ShutUp, always
             self.d["uid"], self.d["name"] = "143", "ShutUp"
         elif self.d.get("uid") == "143":     # nobody else may hold 143

@@ -749,16 +749,18 @@ class MeTab(BoxLayout):
         elif s.d.get("role", "") in ("Super Admin", "Manager", "Admin", "CS", "Reseller"):
             rows.append(("ic_admin", "Staff Panel", lambda: a.open_named("staff")))
         for pic, title, fn in rows:
-            r = Tap(size_hint_y=None, height=dp(48), padding=(dp(8), dp(4)), spacing=dp(12))
-            r.add_widget(Image(source=A + pic + ".png", size_hint_x=None, width=dp(28), fit_mode="contain"))
-            r.add_widget(u.Text(title, 14, wrap=False))
+            r = Tap(size_hint_y=None, height=dp(52), padding=(dp(10), dp(4)), spacing=dp(12))
+            r.add_widget(Image(source=A + pic + ".png", size_hint_x=None, width=dp(32), fit_mode="contain"))
+            tl = u.Text(title, 15, wrap=False, halign="left")
+            tl.bind(size=lambda w, *x: setattr(w, "text_size", w.size))   # keep the name on the left, next to its icon
+            r.add_widget(tl)
             if title == "Level":
                 r.add_widget(lv_chip("w", wealth_lv(s)))
                 r.add_widget(lv_chip("c", charm_lv(s)))
             r.add_widget(u.Text(">", 15, M.C.sub, halign="right", wrap=False, size_hint_x=None, width=dp(20)))
             r.bind(on_release=lambda *x, fn=fn: fn())
             lst.add_widget(r)
-        lst.height = dp(48) * len(rows) + dp(8)
+        lst.height = dp(52) * len(rows) + dp(8)
         col.add_widget(lst)
         if not (s.d.get("owner_ok") or s.d.get("admin_pass")):
             ob = u.Btn("Owner login", (1, 1, 1, 0.06), M.C.sub, size=10, height=dp(28))

@@ -1712,7 +1712,7 @@ def build_wallet(col):
     g = GridLayout(cols=2, spacing=dp(10), size_hint_y=None)
     g.bind(minimum_height=g.setter("height"))
     for rs, coins in PACKS:
-        tl = Tile(A + "coin.png", "%s coins" % "{:,}".format(coins), "Rs %s" % "{:,}".format(rs),
+        tl = Tile(A + "coin.png", "%s coins" % "{:,}".format(coins), "US $%s" % "{:,}".format(rs),
                   img=dp(44), size=14, size_hint_y=None, height=dp(116))
         tl.bind(on_release=lambda *a, c=coins: buy(c))
         g.add_widget(tl)
@@ -1721,6 +1721,9 @@ def build_wallet(col):
 
 def buy(coins):
     s = app().store
+    if not s.d.get("owner_ok"):
+        toast("Contact an official reseller or the owner (ID 143) to buy gold", C.gold)
+        return
     before = s.svip()
     s.add(coins)
     s["recharged"] = s["recharged"] + coins
