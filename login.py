@@ -166,3 +166,34 @@ def install(main):
             traceback.print_exc()
         return r
     target.on_start = on_start
+
+
+def logout():
+    """Leave the account on this phone: Google/number link and owner login end, coins stay."""
+    from kivy.app import App
+    s = App.get_running_app().store
+    mv = ModalView(size_hint=(0.86, None), height=dp(220), background="", background_color=(0, 0, 0, 0.55))
+    box = BoxLayout(orientation="vertical", padding=(dp(18), dp(16)), spacing=dp(12))
+    round_bg(box, (1.0, 0.96, 0.92, 1), dp(24))
+    box.add_widget(Text("[b]Log out?[/b]", 20, (0.55, 0.2, 0.05), halign="center", size_hint_y=None, height=dp(30)))
+    box.add_widget(Text("You leave this account on this phone. Log in again any time.", 14, (0.35, 0.25, 0.2),
+                        halign="center", size_hint_y=None, height=dp(40)))
+    row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(10))
+
+    def go(*a):
+        for k in ("acct", "login_how", "owner_ok", "admin_pass"):
+            s.d.pop(k, None)
+        s.save()
+        mv.dismiss()
+        M.toast("Logged out")
+        Clock.schedule_once(lambda dt: login_sheet(force=True), 0.5)
+    for t, col, tc, fn in (("Cancel", (0.9, 0.86, 0.82, 1), (0.4, 0.35, 0.3), lambda *a: mv.dismiss()),
+                           ("Log out", (0.95, 0.35, 0.15, 1), (1, 1, 1), go)):
+        b = _Tap()
+        round_bg(b, col, dp(24))
+        b.add_widget(Text("[b]%s[/b]" % t, 16, tc, halign="center"))
+        b.bind(on_release=fn)
+        row.add_widget(b)
+    box.add_widget(row)
+    mv.add_widget(box)
+    mv.open()
