@@ -499,7 +499,8 @@ class GameCenterTab(BoxLayout):
         col.add_widget(Text("[b]Play now[/b]", 16, size_hint_y=None, height=dp(26)))
         g = GridLayout(cols=2, spacing=dp(12), size_hint_y=None)
         g.bind(minimum_height=g.setter("height"))
-        for pic, nm, sub, fn in GAMES:
+        off = set(M.app().store.admin.get("games_off") or [])   # owner can switch games off
+        for pic, nm, sub, fn in [x for x in GAMES if x[1] not in off]:
             t = Tile(A + pic + ".png", nm, sub, img=dp(104), size=15, size_hint_y=None, height=dp(170))
             t.bind(on_release=lambda *a, f=fn: f())
             g.add_widget(t)

@@ -1414,8 +1414,128 @@ def build_owner(col):
     stb.bind(on_release=lambda *a: add_stock(stock_in.text))
     stock_row.add_widget(stb)
     card.add_widget(stock_row)
-    card.height = card.height + dp(228)
+    fz = GridLayout(cols=2, spacing=dp(6), size_hint_y=None, height=dp(46))
+    for lab, on in (("Freeze (fraud)", True), ("Unfreeze", False)):
+        fb = Btn(lab, C.red if on else C.mint, size=12, height=dp(44))
+        fb.bind(on_release=lambda *a, on=on: freeze(on))
+        fz.add_widget(fb)
+    card.add_widget(fz)
+    card.height = card.height + dp(280)
     col.add_widget(card)
+
+    def freeze(on):
+        if not uid.text.strip():
+            return toast("Enter ID", C.red)
+        _bg_call(lambda: s.admin_call("freeze", {"uid": uid.text.strip(), "on": on}),
+                 lambda r, e: toast(e or ("ID %s %s" % (uid.text, "frozen - can't sell or use staff powers" if on else "unfrozen")),
+                                    C.red if e else C.mint))
+
+    # ---- everything staff / resellers did (who sold how many coins to whom) ----
+    act_txt = Text("", 12, C.text, size_hint_y=None)
+    act_txt.bind(texture_size=lambda w, ts: setattr(w, "height", ts[1] + dp(8)))
+    ab = Btn("Staff + reseller activity log", C.soft, size=13, height=dp(42))
+
+    def show_act(r, e):
+        if e:
+            act_txt.text = str(e)
+            return
+        act_txt.text = "\n".join("%s  %s (%s) %s  ID %s%s" % (
+            time.strftime("%d %b %H:%M", time.localtime((x.get("time", 0) or 0) / 1000)),
+            x.get("by", ""), x.get("by_role", ""), x.get("act", ""), x.get("target", ""),
+            ("  %s coins" % fmt(x.get("coins", 0))) if x.get("coins") else "")
+            for x in (r or [])[:150]) or "Nothing yet"
+    ab.bind(on_release=lambda *a: _bg_call(lambda: s.admin_call("stafflog"), show_act))
+    col.add_widget(ab)
+    col.add_widget(act_txt)
+
+    # ---- salaries ----
+    salc = Card(orientation="vertical", size_hint_y=None, height=dp(200), spacing=dp(6))
+    salc.add_widget(Text("[b]Salaries (hosts / staff)[/b]", 16, size_hint_y=None, height=dp(24)))
+    srow = GridLayout(cols=3, spacing=dp(6), size_hint_y=None, height=dp(46))
+    s_id = TextInput(hint_text="ID", multiline=False, input_filter="int", size_hint_y=None, height=dp(44),
+                     background_color=rgba(C.soft), foreground_color=rgba(C.text))
+    s_usd = TextInput(hint_text="US $", multiline=False, size_hint_y=None, height=dp(44),
+                      background_color=rgba(C.soft), foreground_color=rgba(C.text))
+    s_note = TextInput(hint_text="For what", multiline=False, size_hint_y=None, height=dp(44),
+                       background_color=rgba(C.soft), foreground_color=rgba(C.text))
+    for w in (s_id, s_usd, s_note):
+        srow.add_widget(w)
+    salc.add_widget(srow)
+    sal_txt = Text("", 12, C.text, size_hint_y=None)
+    sal_txt.bind(texture_size=lambda w, ts: setattr(w, "height", ts[1] + dp(8)))
+    sbtn = GridLayout(cols=2, spacing=dp(6), size_hint_y=None, height=dp(46))
+    add_s = Btn("Add salary", C.main, size=12, height=dp(44))
+    list_s = Btn("Show / refresh", C.soft, size=12, height=dp(44))
+    sbtn.add_widget(add_s)
+    sbtn.add_widget(list_s)
+    salc.add_widget(sbtn)
+    col.add_widget(salc)
+    col.add_widget(sal_txt)
+
+    def show_sal(r, e):
+        if e:
+            sal_txt.text = str(e)
+            return
+        lst = (r or {}).get("list", [])
+        due = sum(float(x.get("usd", 0) or 0) for x in lst if not x.get("paid"))
+        sal_txt.text = "Not paid yet: US $%.2f\n" % due + "\n".join("%s  ID %s  $%s  %s" % (
+            "PAID" if x.get("paid") else "due", x.get("uid", ""), x.get("usd", 0), x.get("note", ""))
+            for x in lst[:100])
+
+    def add_sal(*a):
+        if not s_id.text.strip():
+            return toast("Enter ID", C.red)
+        try:
+            usd = float(s_usd.text.strip() or 0)
+        except Exception:
+            usd = 0
+        _bg_call(lambda: s.admin_call("salary", {"uid": s_id.text.strip(), "usd": usd, "note": s_note.text.strip()}), show_sal)
+    add_s.bind(on_release=add_sal)
+    list_s.bind(on_release=lambda *a: _bg_call(lambda: s.admin_call("salary", {}), show_sal))
+
+    # ---- games + gifts on / off for the whole app ----
+    gc = Card(orientation="vertical", size_hint_y=None, spacing=dp(4))
+    gc.add_widget(Text("[b]Games & gifts on/off[/b]  (tap to switch, then Save)", 14, size_hint_y=None, height=dp(24)))
+    off_sets = {"games_off": set(s.admin.get("games_off") or []), "gifts_off": set(s.admin.get("gifts_off") or [])}
+    try:
+        import games_free as _gf
+        game_names = [g[1] for g in _gf.GAMES]
+    except Exception:
+        game_names = []
+    try:
+        import fx_real as _fr
+        gift_names = [g[1] for g in _fr.NEW_GIFTS]
+    except Exception:
+        gift_names = []
+    tg = GridLayout(cols=2, spacing=dp(4), size_hint_y=None)
+    tg.bind(minimum_height=tg.setter("height"))
+
+    def mk(kind, name):
+        b = Btn("", C.soft, size=11, height=dp(36))
+
+        def paint():
+            on = name not in off_sets[kind]
+            b.text = ("ON  " if on else "OFF ") + name
+            b.set_color(C.mint if on else C.red)
+
+        def flip(*a):
+            off_sets[kind].symmetric_difference_update({name})
+            paint()
+        b.bind(on_release=flip)
+        paint()
+        return b
+    for nm in game_names:
+        tg.add_widget(mk("games_off", nm))
+    for nm in gift_names:
+        tg.add_widget(mk("gifts_off", nm))
+    gc.add_widget(tg)
+    gsave = Btn("Save games & gifts", C.main, height=dp(44))
+    gsave.bind(on_release=lambda *a: _bg_call(
+        lambda: s.admin_call("settings", {"games_off": sorted(off_sets["games_off"]), "gifts_off": sorted(off_sets["gifts_off"])}),
+        lambda r, e: toast(e or "Saved - every phone gets it on the next check", C.red if e else C.mint)))
+    gc.add_widget(gsave)
+    gc.height = dp(80) + dp(40) * ((len(game_names) + len(gift_names) + 1) // 2)
+    col.add_widget(gc)
 
     staff_txt = Text("", 12, C.text, size_hint_y=None)
     staff_txt.bind(texture_size=lambda w, ts: setattr(w, "height", ts[1] + dp(8)))

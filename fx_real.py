@@ -305,9 +305,14 @@ def install(main):
 
         def gift_tabs():
             # only gifts with a real moving animation - the old still / spinning pictures are gone
-            by = {g[0]: g for g in NEW_GIFTS}
+            try:                            # gifts the owner switched off are not shown
+                import main as _m
+                _off = set(_m.app().store.admin.get("gifts_off") or [])
+            except Exception:
+                _off = set()
+            by = {g[0]: g for g in NEW_GIFTS if g[1] not in _off}
             pick = lambda keys: [("Effect", by[k]) for k in keys if k in by]
-            party = sorted([g for g in NEW_GIFTS if g[0].startswith("rx_party_")], key=lambda g: g[2])
+            party = sorted([g for g in NEW_GIFTS if g[0].startswith("rx_party_") and g[1] not in _off], key=lambda g: g[2])
             return [("Popular", [("Effect", g) for g in party]),
                     ("Lucky", pick(["rx_party_clover", "rx_party_lamp", "rx_party_giftbox", "rx_chest"])),
                     ("Couple", pick(["rx_hearts", "rx_party_moon", "rx_party_bouquet", "rx_party_soundwave"])),

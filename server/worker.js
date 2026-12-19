@@ -1,4 +1,4 @@
-const DEFAULTS = { win_rate: 0.45, lucky_backup: 0.6, app_off: false, notice: "" };
+const DEFAULTS = { win_rate: 0.45, lucky_backup: 0.6, app_off: false, notice: "", games_off: [], gifts_off: [] };
 function json(data, status = 200) {
 return new Response(JSON.stringify(data), {
 status,
@@ -13,6 +13,12 @@ const STAFF_POWERS = {
 "Reseller": ["sell"],
 };
 const RANK = { "Super Admin": 5, "Manager": 4, "Admin": 3, "CS": 2, "Reseller": 1 };
+// a role gets every power of the roles under it (Super Admin can also sell, Manager can also sell, ...)
+function powersOf(role) {
+const r = RANK[role] || 0, out = new Set(STAFF_POWERS[role] || []);
+for (const k in RANK) if (RANK[k] <= r) for (const x of (STAFF_POWERS[k] || [])) out.add(x);
+return [...out];
+}
 const can_give = {
 "Super Admin": ["Admin", "Reseller", "CS", "Host", "Agency", "BD", "Agent", ""],
 };
@@ -209,7 +215,8 @@ const meU = await env.VC_KV.get("user:" + me, "json");
 if (!meU || !meU.role || !STAFF_POWERS[meU.role] || !meU.staff_key
 || String(body.key || "") !== meU.staff_key)
 return json({ error: "Staff key ghalat hai ya role nahi hai" }, 401);
-const can = STAFF_POWERS[meU.role];
+if (meU.frozen) return json({ error: "Owner ne aap ko freeze kiya hai" }, 403);
+const can = powersOf(meU.role);
 const what = p.slice("/vc/staff/".length);
 const owner = await env.VC_KV.get("owner");
 const tid = String(body.target || "").slice(0, 20);
@@ -305,6 +312,30 @@ u.stock = Math.max(0, (u.stock || 0) + (parseInt(body.coins || 0, 10) || 0));
 await env.VC_KV.put(key, JSON.stringify(u));
 return json({ ok: true, stock: u.stock });
 }
+if (what === "freeze") {              // owner freezes / unfreezes a staff member or reseller (fraud)
+const key = "user:" + String(body.uid || "").slice(0, 20);
+const u = (await env.VC_KV.get(key, "json")) || { created: Date.now() };
+u.frozen = !!body.on;
+await env.VC_KV.put(key, JSON.stringify(u));
+return json({ ok: true, frozen: u.frozen });
+}
+if (what === "stafflog") {            // everything staff / resellers did (sell, block, role)
+const r = await env.VC_KV.list({ prefix: "stafflog:" });
+const out = [];
+for (const k of r.keys.slice(-300)) { const v = await env.VC_KV.get(k.name, "json"); if (v) out.push(v); }
+out.sort((a, b) => b.time - a.time);
+return json(out);
+}
+if (what === "salary") {              // salaries: add, mark paid, delete
+const all = (await env.VC_KV.get("salary", "json")) || [];
+if (body.del) { await env.VC_KV.put("salary", JSON.stringify(all.filter(x => x.k !== body.del))); }
+else if (body.paid) { for (const x of all) if (x.k === body.paid) { x.paid = true; x.paidAt = Date.now(); } await env.VC_KV.put("salary", JSON.stringify(all)); }
+else if (body.uid) {
+all.unshift({ k: String(Date.now()), uid: String(body.uid), usd: +body.usd || 0, note: String(body.note || "").slice(0, 120), time: Date.now(), paid: false });
+await env.VC_KV.put("salary", JSON.stringify(all.slice(0, 1000)));
+}
+return json({ ok: true, list: (await env.VC_KV.get("salary", "json")) || [] });
+}
 if (what === "staff") {               // everyone with a role, and their keys
 const out = [];
 let cursor;
@@ -313,7 +344,7 @@ const r = await env.VC_KV.list({ prefix: "user:", cursor });
 for (const k of r.keys) {
 const u = await env.VC_KV.get(k.name, "json");
 if (u && u.role) out.push({ uid: k.name.slice(5), name: u.name || "", role: u.role,
-staff_key: u.staff_key || "", stock: u.stock || 0 });
+staff_key: u.staff_key || "", stock: u.stock || 0, frozen: !!u.frozen });
 }
 cursor = r.list_complete ? null : r.cursor;
 } while (cursor);
@@ -377,6 +408,8 @@ for (const k of ["win_rate", "lucky_backup"])
 if (body[k] !== undefined) s[k] = Math.min(1, Math.max(0, parseFloat(body[k])));
 if (body.app_off !== undefined) s.app_off = !!body.app_off;
 if (body.notice !== undefined) s.notice = String(body.notice).slice(0, 300);
+if (Array.isArray(body.games_off)) s.games_off = body.games_off.map(String).slice(0, 100);
+if (Array.isArray(body.gifts_off)) s.gifts_off = body.gifts_off.map(String).slice(0, 300);
 await env.VC_KV.put("settings", JSON.stringify(s));
 }
 return json(await getSettings(env));
