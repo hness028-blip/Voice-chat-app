@@ -671,15 +671,24 @@ def build_levels(col):
 
 # ----------------------------------------------------------------- settings
 def build_settings(col):
+    # ShutUp-style settings: dark rounded cards with a glowing gold edge, section headers
     s = S()
     d = s.d
+    EDGE = (1.0, 0.78, 0.30, 0.95)
+    FILL = (0.07, 0.05, 0.10, 1)
+    SUB = (0.95, 0.80, 0.50, 1)
+    col.spacing = dp(12)
+
+    def head(t):
+        col.add_widget(Text("[b]%s[/b]" % t, 14, (1.0, 0.62, 0.25), size_hint_y=None, height=dp(34)))
 
     def row(title, sub="", right="", fn=None, color=None):
-        r = BoxLayout(size_hint_y=None, height=dp(58) if sub else dp(50), padding=(dp(14), dp(4)))
-        round_bg(r, C.card, dp(14))
-        r.add_widget(Text(("[b]%s[/b]" % title) + (("\n[size=11sp]%s[/size]" % sub) if sub else ""), 15,
-                          color or C.text))
-        r.add_widget(Text(right or ">", 14, C.sub, halign="right", size_hint_x=0.4, wrap=False))
+        r = BoxLayout(size_hint_y=None, height=dp(74) if sub else dp(60), padding=(dp(20), dp(8)))
+        round_bg(r, FILL, dp(30), line=EDGE)
+        r.add_widget(Text(("[b]%s[/b]" % title) + (("\n[color=%s][size=13sp]%s[/size][/color]" % (
+            "%02x%02x%02x" % tuple(int(c * 255) for c in SUB[:3]), sub)) if sub else ""), 16,
+            color or (1, 1, 1)))
+        r.add_widget(Text("[b]%s[/b]" % (right or ">"), 14, SUB, halign="right", size_hint_x=0.35, wrap=False))
         if fn:
             r.bind(on_touch_down=lambda w, t: w.collide_point(*t.pos) and fn())
         col.add_widget(r)
@@ -691,16 +700,20 @@ def build_settings(col):
             reopen("settings")
         row(label, sub, "ON" if d.get(key, default) else "OFF", flip)
 
-    row("Language", "", "English", lambda: toast("More languages coming soon"))
+    head("GENERAL")
+    row("Language", "App language", "English", lambda: toast("More languages coming soon"))
     toggle("bg_audio", "Audio play outside", "Room voice keeps playing in the background")
-    toggle("dm_friends", "Privacy: messages", "Only people I follow can message me", True)
-    toggle("show_wealth", "Privacy: show my levels", "Others can see my Wealth and Charm", True)
-    row("Block List", "", str(len(d.get("blocked_users", []))), lambda: toast(
+    row("Clean cache", "Free up space", "", clean_cache)
+    head("PRIVACY")
+    toggle("dm_friends", "Messages", "Only people I follow can message me", True)
+    toggle("show_wealth", "Show my levels", "Others can see my Wealth and Charm", True)
+    row("Block List", "People you blocked", str(len(d.get("blocked_users", []))), lambda: toast(
         ("Blocked: " + ", ".join(d.get("blocked_users", [])[:10])) if d.get("blocked_users") else "No one is blocked"))
-    row("Admin of room", "", "", lambda: toast("Open your room > Menu > Admins"))
+    head("ROOMS AND HOSTS")
+    row("Admin of room", "Your room > Menu > Admins", "", lambda: toast("Open your room > Menu > Admins"))
     row("Apply to be host", "Hosts get diamonds from gifts", "", apply_host)
-    row("Clean cache", "", "", clean_cache)
-    row("About", "", "VIBE WORLD", lambda: toast("VIBE WORLD - made by ShutUp"))
+    head("ACCOUNT")
+    row("About", "VIBE WORLD - made by ShutUp", "", lambda: toast("VIBE WORLD - made by ShutUp"))
     row("Delete account", "Removes all your data from this phone", "", delete_account, (1, 0.45, 0.45))
 
 
