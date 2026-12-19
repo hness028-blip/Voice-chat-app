@@ -234,12 +234,17 @@ class Seat(BoxLayout):
         self.heart.text = fmt(self.hearts)
 
     def show_emoji(self, e):
-        self.emo.source = e if e.endswith(".png") else A + "emo_%s.png" % e
+        if e.endswith(".zip"):
+            self.emo.anim_delay = 0.1            # animated sticker (bear pack)
+            self.emo.source = e
+        else:
+            self.emo.source = e if e.endswith(".png") else A + "emo_%s.png" % e
         Animation.cancel_all(self.emo)
         self.emo.opacity = 1
         self.emo.size = (dp(10), dp(10))
-        a = Animation(size=(dp(46), dp(46)), d=0.35, t="out_back") + \
-            Animation(d=2.0) + Animation(opacity=0, d=0.4)
+        big = dp(58) if e.endswith(".zip") else dp(46)
+        a = Animation(size=(big, big), d=0.35, t="out_back") + \
+            Animation(d=3.0 if e.endswith(".zip") else 2.0) + Animation(opacity=0, d=0.4)
         a.start(self.emo)
 
 

@@ -192,6 +192,7 @@ def run_all(dt):
                    ("art_owner", lambda: a.room.fx.add_widget(__import__("art").Art("bd_owner", size_hint=(None, None), size=(120, 120)))),
                    ("art_np", lambda: a.room.fx.add_widget(__import__("art").Art("np_dragon_ruby", size_hint=(None, None), size=(200, 75)))),
                    ("art_win", lambda: __import__("art").show_win("You win!")),
+                   ("bear_sticker", lambda: a.room.my_seat and a.room.my_seat.show_emoji("assets/emo_bear_cool.zip")),
                    ("seat_preview", lambda: __import__("store5").play_preview("seatskin_throne", "seat", svga="seat_throne")),
                    ("fx_bluedragon_svga", lambda: __import__("fx_real").play(a.room, "fx_car_bluedragon", label="svga")),
                    ("frame_vip4", lambda: (a.store.d.update({"frame": "pulse_vip4"}), __import__("look5").my_profile_page())),

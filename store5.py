@@ -29,7 +29,8 @@ CARS = [("car1", "Golden Cruiser", "vehicle_1", 2999), ("car2", "Sky Jet", "vehi
         ("car3", "Royal Ride", "vehicle_3", 2500), ("car4", "Night Racer", "vehicle_4", 2300),
         ("car5", "Star Glider", "vehicle_5", 1600), ("car6", "Crown Coach", "vehicle_6", 4100),
         ("car7", "Luxury Yacht", "vehicle_yacht", 5200), ("car8", "Golden Jet", "vehicle_jet", 3600)]
-SEATS = [("armchair", "Gold Armchair", 577), ("armchair_rose", "Rose Armchair", 577),
+SEATS = [("armchair", "Gold Armchair", 577), ("armchair_green", "Emerald Velvet Armchair", 677),
+         ("armchair_diamond", "Diamond Pearl Armchair", 1299), ("armchair_crown", "Red King Armchair", 999), ("armchair_rose", "Rose Armchair", 577),
          ("armchair_silver", "Silver Armchair", 577), ("armchair_sapphire", "Sapphire Armchair", 577),
          ("throne", "Royal Throne", 999), ("throne_ruby", "Ruby Throne", 999),
          ("throne_emerald", "Emerald Throne", 999), ("throne_violet", "Violet Throne", 999),

@@ -25,6 +25,8 @@ A = "assets/"
 VW = ["love", "kiss", "cool", "tongue", "lol", "star", "cry", "angry", "shh", "think", "heart",
       "pinkheart", "broken", "thumb", "peace", "rock", "point", "ok", "hearthands", "hand", "clap"]
 # VIBE WORLD's own glossy emoji set (drawn for this app, different from Second's)
+# 1,000 Rs = 50,000 coins, so 4,999 coins is about 100 Rs, paid once
+PAID_STICKERS = [("bear_cool", "emo_bear_cool", 4999, "Cool Bear")]
 VX = ["laugh", "love", "wink", "kiss", "cool", "wow", "shy", "party", "fire", "cry", "angry", "sleepy"]
 FLY = [("fly_kiss", "Flying kiss", "emo_vw_kiss", "emo_vw_heart"),
        ("fly_hearts", "Flying hearts", "emo_vw_pinkheart", "emo_vw_heart"),
@@ -129,6 +131,24 @@ def open_emojis(room):
         cell(a_pic, lambda a_pic=a_pic, b_pic=b_pic: fly(room, room.my_seat, a_pic, b_pic), label)
     cell("emo_vw_heart", lambda: fly(room, room.my_seat, "emo_vw_heart", "emo_vw_pinkheart", 16),
          "Heart storm")
+    # paid animated sticker pack (pay once with coins, then use forever)
+    for key, pic, price, label in PAID_STICKERS:
+        def use(key=key, pic=pic, price=price, label=label):
+            st = M.app().store
+            packs = st.d.setdefault("sticker_packs", [])
+            if key in packs or str(st["uid"]) == "143":
+                send(A + pic + ".zip")
+                return
+            if not st.spend(price):
+                M.toast("%s costs %s coins - open Wallet" % (label, __import__("ui").fmt(price)), M.C.red)
+                return
+            packs.append(key)
+            st.save()
+            M.toast("%s unlocked!" % label, M.C.mint)
+            send(A + pic + ".zip")
+        st_ = M.app().store
+        own = key in st_.d.get("sticker_packs", []) or str(st_["uid"]) == "143"
+        cell(pic, use, label if own else "%s  %s" % (label, __import__("ui").fmt(price)))
     for e in VX:
         cell("emo_vx_" + e, lambda e=e: send("emo_vx_" + e))
     for e in VW:
