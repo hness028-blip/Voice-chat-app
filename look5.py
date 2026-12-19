@@ -688,7 +688,10 @@ class MeTab(BoxLayout):
         hd.add_widget(avt)
         inf = BoxLayout(orientation="vertical", spacing=dp(3), padding=(0, dp(8)))
         nr = BoxLayout(size_hint_y=None, height=dp(26))
-        nr.add_widget(u.Text("[b]%s[/b]" % s["name"], 20, INK, wrap=False, shorten=True))
+        if s.d.get("owner_ok") or str(s["uid"]) == "143":
+            nr.add_widget(u.Text(M.owner_name_markup(26), 20, INK, wrap=False, shorten=True))   # big bold stylish SHUT UP
+        else:
+            nr.add_widget(u.Text("[b]%s[/b]" % s["name"], 20, INK, wrap=False, shorten=True))
         go = u.Btn(">", (1, 1, 1, 0.08), size=15, size_hint=(None, None), width=dp(30), height=dp(26), radius=dp(13))
         go.bind(on_release=lambda *x: my_profile_page())
         nr.add_widget(go)

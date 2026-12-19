@@ -70,8 +70,19 @@ def toast(msg, color=None):
     Clock.schedule_once(lambda dt: root.remove_widget(lab), 2.3)
 
 
+OWNER_FONT = "assets/Anton-Regular.ttf"
+
+
+def owner_name_markup(size=None):
+    """The owner's name: big, bold SHUT UP in the Anton font, gold."""
+    sz = ("[size=%dsp]" % size) if size else ""
+    return "[font=%s]%s[color=ffc93c]SHUT UP[/color]%s[/font]" % (OWNER_FONT, sz, "[/size]" if size else "")
+
+
 def name_markup(name, store):
     """Colored name for SVIP 1+."""
+    if "".join(ch for ch in str(name).lower() if ch.isalpha()) == "shutup":
+        return owner_name_markup()
     if store.has("Colored name"):
         return "[color=%s]%s[/color]" % (hexc(C.main), name)
     return name
