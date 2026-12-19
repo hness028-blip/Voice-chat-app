@@ -98,6 +98,9 @@ for _n in ["fx_car_black", "fx_car_emerald", "fx_car_gold", "fx_car_pink", "fx_c
            "fx_car_silver", "fx_chariot_gold", "fx_chariot_rose", "fx_chariot_sapphire", "fx_chariot_silver",
            "fx_chest", "fx_hearts", "fx_lion", "fx_lion_ice"]:
     SVGA_OF.setdefault(_n, _n)
+# his real roaring lion (both lion gifts)
+for _k in ("fx_lion", "fx_lion_ice"):
+    SVGA_OF[_k] = "lion_real"
 # his real moving yacht (night sea clip)
 for _k in ("fx_yacht", "fx_yacht_rose"):
     SVGA_OF[_k] = "yacht_real"
@@ -178,7 +181,7 @@ def play(room, name, wide=True, loops=1, label=None):
         cy, top, bot, bh = _band(room)
         frames, info = sheet(name)
         ratio = info["h"] / float(info["w"])
-        if SVGA_OF.get(name) in ("car_real", "yacht_real"):
+        if SVGA_OF.get(name) in ("car_real", "yacht_real", "lion_real"):
             ratio = 270 / 480.0
         w = W * (1.0 if wide else 0.75)
         h = w * ratio
