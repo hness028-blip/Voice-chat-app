@@ -75,6 +75,7 @@ def _tick(room, dt):
         room._cp_t = (room._cp_t + dt / 1.6) % 1.0
         t = room._cp_t
         g = InstructionGroup()
+        used = []
         for st, kind in pairs[:3]:
             c1, c2, sign = LOOK.get(kind, LOOK["couple"])
             ax, ay = me.center_x, me.y + me.height * 0.6
@@ -94,6 +95,11 @@ def _tick(room, dt):
             g.add(Color(*c2, 1))
             g.add(Line(points=pts, width=dp(1.2)))
             mx, my = ax + dx / 2, ay + dy / 2
+            if kind in ("couple", "love", "Love", "Couple"):
+                # Love CP: his moving winged ruby heart between the two mics
+                _heart_img(room, grid, len(used), mx, my, t)
+                used.append(1)
+                continue
             s = dp(12) + dp(3) * abs(math.sin(t * 4 * math.pi))
             g.add(Color(*c1, 0.35))
             g.add(Ellipse(pos=(mx - s * 1.5, my - s * 1.5), size=(s * 3, s * 3)))
@@ -117,8 +123,31 @@ def _tick(room, dt):
                 g.add(Rectangle(texture=tx, pos=(mx - tx.width / 2, my - tx.height / 2), size=tx.size))
         grid.canvas.after.add(g)
         room._cp_grp = g
+        for im in (getattr(room, "_cp_imgs", None) or [])[len(used):]:
+            im.opacity = 0
     except Exception:
         pass
+
+
+def _heart_img(room, grid, i, mx, my, t):
+    from kivy.uix.image import Image
+    imgs = getattr(room, "_cp_imgs", None)
+    if imgs is None:
+        imgs = room._cp_imgs = []
+    layer = getattr(room, "fx", None)
+    if layer is None:
+        return
+    while len(imgs) <= i:
+        im = Image(source="assets/cp_heart_wings.zip", anim_delay=1 / 12.0, size_hint=(None, None),
+                   size=(dp(76), dp(45)), fit_mode="contain")
+        layer.add_widget(im)
+        imgs.append(im)
+    im = imgs[i]
+    im.opacity = 1
+    w = dp(76) + dp(4) * abs(math.sin(t * 2 * math.pi))
+    im.size = (w, w * 0.59)
+    wx, wy = grid.to_window(mx, my)
+    im.center = layer.to_widget(wx, wy)
 
 
 def main_store():
