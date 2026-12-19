@@ -60,9 +60,9 @@ def vip_lv(s):
     try:
         if str(s["uid"]) == OWNER_ID:
             return 8
-        return max(1, min(8, 1 + wealth_lv(s) // 10))
+        return min(8, wealth_lv(s) // 10)   # a new ID starts with no VIP (VIP1 at wealth Lv10)
     except Exception:
-        return 1
+        return 0
 
 
 def vip_badge(lv, h=None):
@@ -111,10 +111,33 @@ def lv_chip(kind, lv):
         colr, pic = store5.tier(lv)
     except Exception:
         colr, pic = ((0.4, 0.3, 0.9), "rw_star")
-    p = BoxLayout(size_hint=(None, None), size=(dp(52), dp(20)), padding=(dp(2), 0), spacing=dp(1))
-    u.round_bg(p, colr, dp(10))
-    p.add_widget(Image(source=A + pic + ".png", size_hint_x=None, width=dp(16)))
-    p.add_widget(u.Text("[b]%d[/b]" % lv, 10, (1, 1, 1), halign="center", wrap=False))
+    p = BoxLayout(size_hint=(None, None), size=(dp(56), dp(22)), padding=(dp(3), 0), spacing=dp(2))
+    u.round_bg(p, colr, dp(11), line=(1, 1, 1, 0.55))
+    ic = Image(source=A + pic + ".png", size_hint=(None, None), size=(dp(17), dp(17)), pos_hint={"center_y": 0.5})
+    p.add_widget(ic)
+    p.add_widget(u.Text("[b]%d[/b]" % lv, 12, (1, 1, 1), halign="center", wrap=False))
+    # alive: the icon turns like a coin; the higher the level, the faster and the more it shines
+    try:
+        from kivy.animation import Animation
+        sp = max(0.35, 1.2 - lv / 100.0)
+        a = Animation(width=dp(3), d=sp, t="in_out_sine") + Animation(width=dp(17), d=sp, t="in_out_sine")
+        if lv >= 10:
+            a += Animation(opacity=0.55, d=0.25) + Animation(opacity=1, d=0.25)
+        a += Animation(d=max(0.2, 2.0 - lv / 40.0))
+        a.repeat = True
+        a.start(ic)
+        if lv >= 30:                       # glow that breathes around high levels
+            from kivy.graphics import Color as _C, RoundedRectangle as _RR
+            with p.canvas.before:
+                gc = _C(1, 0.85, 0.4, 0.0)
+                gr = _RR(pos=(p.x - dp(2), p.y - dp(2)), size=(p.width + dp(4), p.height + dp(4)), radius=[dp(13)])
+            p.bind(pos=lambda w, *x: setattr(gr, "pos", (w.x - dp(2), w.y - dp(2))),
+                   size=lambda w, *x: setattr(gr, "size", (w.width + dp(4), w.height + dp(4))))
+            g = Animation(a=min(0.85, 0.25 + lv / 120.0), d=0.9) + Animation(a=0.05, d=0.9)
+            g.repeat = True
+            g.start(gc)
+    except Exception:
+        pass
     return p
 
 
@@ -177,7 +200,9 @@ def my_chips(s):
         items.append(chip("ID %s" % s["uid"], (0.85, 0.62, 0.05)))
     if lv:
         items.append(_svip_img(lv))
-    items += [vip_badge(vip_lv(s)), lv_chip("w", wealth_lv(s)), lv_chip("c", charm_lv(s))]
+    if vip_lv(s) > 0:
+        items.append(vip_badge(vip_lv(s)))
+    items += [lv_chip("w", wealth_lv(s)), lv_chip("c", charm_lv(s))]
     if s.d.get("family"):
         items.append(chip(s.d["family"][:10], (0.20, 0.50, 0.80)))
     if is_owner_id(s["uid"]):
@@ -452,8 +477,9 @@ def my_profile_page():
     try:
         import art
         owner = str(s["uid"]) == "143"
-        np_ = art.Art(art.nameplate_for(vip_lv(s), s.svip(), owner), size_hint=(None, None), size=(dp(150), dp(52)))
-        inf.add_widget(np_)
+        if vip_lv(s) > 0 or s.svip() >= 5 or owner:      # nameplate only once you have VIP / SVIP5+
+            np_ = art.Art(art.nameplate_for(vip_lv(s), s.svip(), owner), size_hint=(None, None), size=(dp(150), dp(52)))
+            inf.add_widget(np_)
     except Exception:
         traceback.print_exc()
     hero.add_widget(inf)

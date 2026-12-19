@@ -656,8 +656,9 @@ def build_levels(col):
             row = BoxLayout(size_hint_y=None, height=dp(50), padding=(dp(14), dp(4)))
             here = lo_ <= lv <= hi_
             round_bg(row, (1, 0.85, 0.4, 0.22) if here else C.card, dp(14), line=GOLD if here else None)
-            row.add_widget(Text(("[b]Lv.%d[/b]" % lo_) if lo_ == hi_ else "[b]Lv.%d-%d[/b]" % (lo_, hi_), 15,
-                                GOLD if here else C.sub))
+            row.add_widget(Text((("[b]Lv.%d[/b]" % lo_) if lo_ == hi_ else "[b]Lv.%d-%d[/b]" % (lo_, hi_)) +
+                                "   [size=12sp]from %s %s[/size]" % (fmt(need_for(lo_)), "gold sent" if tab == "Wealth" else "gold received"),
+                                15, GOLD if here else C.sub))
             f = FloatLayout()
             pl = level_pill(lo_)
             pl.pos_hint = {"right": 1, "center_y": 0.5}

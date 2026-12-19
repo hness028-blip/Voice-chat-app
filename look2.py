@@ -613,7 +613,9 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
         pass
     try:
         import look5 as _l5
-        b1.add_widget(_l5.vip_badge(_l5.vip_lv(s) if me else max(1, min(8, level_of(exp) // 10 + 1)), dp(24)))
+        _v1 = _l5.vip_lv(s) if me else min(8, level_of(exp) // 10)
+        if _v1 > 0:
+            b1.add_widget(_l5.vip_badge(_v1, dp(24)))
     except Exception:
         pass
     b1.add_widget(pill("Lv.%d" % level_of(exp), (0.45, 0.30, 0.05), text_color=GOLD))
@@ -661,11 +663,12 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     _owner = me and str(s["uid"]) == "143"
     try:
         import look5 as _l5n
-        _vip = _l5n.vip_lv(s) if me else max(1, min(8, level_of(exp) // 10 + 1))
+        _vip = _l5n.vip_lv(s) if me else min(8, level_of(exp) // 10)
     except Exception:
-        _vip = 1
+        _vip = 0
     nr.height = dp(56)
-    nr.add_widget(_art.Art(_art.nameplate_for(_vip, sv_lv, _owner), size_hint_x=None, width=dp(150)))
+    if _vip > 0 or sv_lv >= 5 or _owner:
+        nr.add_widget(_art.Art(_art.nameplate_for(_vip, sv_lv, _owner), size_hint_x=None, width=dp(150)))
     for t_, c_ in plates:
         if t_ in ("Family Leader", "Family Member"):
             import fx_real
