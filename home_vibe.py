@@ -157,25 +157,41 @@ def room_row(nm, rid, flag, cover, fire, lv, frame, notice, on_join):
 
 
 def top_cards():
-    """Wealth / CP / Family TOP1 cards."""
-    row = BoxLayout(size_hint_y=None, height=dp(96), spacing=dp(8))
-    for title, col in (("Wealth", (0.55, 0.36, 0.08, 1)), ("CP", (0.70, 0.08, 0.32, 1)),
-                       ("Family", (0.70, 0.17, 0.08, 1))):
-        b = BoxLayout(orientation="vertical", padding=(dp(6), dp(6)))
-        round_bg(b, col, dp(14), line=(1.0, 0.82, 0.40, 1))
-        b.add_widget(Text("[b]%s[/b]" % title, 14, (1, 0.93, 0.75), halign="center", size_hint_y=None, height=dp(22)))
-        b.add_widget(Image(source=A + "badge_crown.png" if title == "Wealth" else A + "rw_star.png"))
-        b.add_widget(Text("[b]TOP 1[/b]", 11, (1, 0.85, 0.45), halign="center", size_hint_y=None, height=dp(16)))
-        row.add_widget(b)
+    """Wealth / CP / Family TOP1 cards: his moving crown-and-wings cards (colours a little different
+    from Second), the TOP1 picture inside the ring, the title on the gold plate."""
+    from kivy.uix.floatlayout import FloatLayout
+    row = BoxLayout(size_hint_y=None, height=dp(124), spacing=dp(6))
+    for title, art in (("Wealth", "v_top_wealth"), ("CP", "v_top_cp"), ("Family", "v_top_family")):
+        f = FloatLayout()
+        ph = Image(source=A + "avatar.png", fit_mode="cover", size_hint=(0.42, 0.42 * 1.0),
+                   pos_hint={"center_x": 0.5, "center_y": 0.57})
+        try:
+            from look4 import make_round
+            make_round(ph)
+        except Exception:
+            pass
+        f.add_widget(ph)
+        f.add_widget(Image(source=A + art + ".zip", anim_delay=1 / 12.0, fit_mode="contain",
+                           size_hint=(1, 1), pos_hint={"x": 0, "y": 0}))
+        f.add_widget(Text("[b]%s TOP1[/b]" % title, 10, (0.35, 0.12, 0.0), halign="center", wrap=False,
+                          size_hint=(1, None), height=dp(16), pos_hint={"x": 0, "y": 0.05}))
+        row.add_widget(f)
     return row
 
 
 def gift_banner():
-    b = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(96), padding=(dp(10), dp(8)))
-    round_bg(b, (0.55, 0.08, 0.08, 1), dp(18), line=(1.0, 0.83, 0.42, 1), shadow=True)
-    b.add_widget(Text("[b]Come and get your[/b]", 17, (1, 0.93, 0.65), halign="center"))
-    b.add_widget(Text("[b]Custom Gift ![/b]", 28, (1, 0.80, 0.25), halign="center"))
-    return b
+    """Custom Gift banner: his moving treasure banner with the words on top."""
+    from kivy.uix.floatlayout import FloatLayout
+    f = FloatLayout(size_hint_y=None, height=dp(124))
+    f.add_widget(Image(source=A + "v_home_gift_banner.zip", anim_delay=1 / 12.0, fit_mode="fill",
+                       size_hint=(1, 1), pos_hint={"x": 0, "y": 0}))
+    f.add_widget(Text("[b]Come and get your[/b]", 15, (1, 0.95, 0.75), halign="left", wrap=False,
+                      outline_width=2, outline_color=(0.35, 0.05, 0.0, 1),
+                      size_hint=(0.6, None), height=dp(24), pos_hint={"x": 0.05, "top": 0.86}))
+    f.add_widget(Text("[b]Custom Gift ![/b]", 26, (1, 0.85, 0.30), halign="left", wrap=False,
+                      outline_width=2, outline_color=(0.35, 0.05, 0.0, 1),
+                      size_hint=(0.6, None), height=dp(40), pos_hint={"x": 0.05, "top": 0.64}))
+    return f
 
 
 class HomeTab(BoxLayout):
