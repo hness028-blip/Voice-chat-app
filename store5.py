@@ -636,8 +636,9 @@ def unwear(kind):
 def use_sep(key):
     s = S()
     cps = s.d.setdefault("cps", {})
-    want = "brother" if key == "card_bsep" else None
-    who = [u for u, t in cps.items() if (t == want if want else t != "brother")]
+    # Love Separation ends a Love CP, Relation Separation ends any other CP (Brother, Sister, Friend...)
+    love = ("couple", "love", "Couple", "Love")
+    who = [u for u, t in cps.items() if ((t in love) if key == "card_sep" else (t not in love))]
     if not who:
         toast("You have no CP to end", C.red)
         return
