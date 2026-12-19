@@ -119,7 +119,7 @@ def show_splash(app):
 # ------------------------------------------------------------------ top bar + bottom bar
 def glass_bar(w, radius=0, top_line=True):
     with w.canvas.before:
-        Color(0.10, 0.06, 0.24, 0.92)
+        Color(0.62, 0.24, 0.08, 0.96)          # warm AYOME orange (was dark purple)
         r = RoundedRectangle(radius=[radius])
         Color(1, 1, 1, 0.16)
         ln = Line(width=dp(1))
@@ -135,19 +135,20 @@ def top_bar(home):
     a = M.app()
     s = a.store
     top = BoxLayout(size_hint_y=None, height=dp(58), padding=(dp(12), dp(8)), spacing=dp(8))
+    glass_bar(top, top_line=False)              # warm top bar like AYOME
     top.add_widget(Image(source=A + "vw_logo.png", size_hint=(None, 1), width=dp(56),
                          fit_mode="contain"))
     top.add_widget(Image(source=A + "vibe_logo.png", size_hint=(None, 1), width=dp(118),
                          fit_mode="contain"))
     top.add_widget(Widget())
     coin = Tap(size_hint=(None, None), size=(dp(104), dp(36)), spacing=dp(4), padding=(dp(8), dp(4)))
-    round_bg(coin, (0.24, 0.17, 0.46, 0.7), dp(18))
+    round_bg(coin, (0.45, 0.16, 0.05, 0.75), dp(18))
     coin.add_widget(Image(source=A + "coin.png", size_hint_x=None, width=dp(24)))
     coin.add_widget(Text("[b]%s[/b]" % fmt(s["coins"]), 14, wrap=False))
     coin.bind(on_release=lambda *x: a.open_named("wallet"))
     top.add_widget(coin)
     bell = Tap(size_hint=(None, None), size=(dp(38), dp(38)), padding=dp(8))
-    round_bg(bell, (0.24, 0.17, 0.46, 0.7), dp(19))
+    round_bg(bell, (0.45, 0.16, 0.05, 0.75), dp(19))
     bell.add_widget(Image(source=A + "ic_bell.png"))
     bell.bind(on_release=lambda *x: open_notifications())
     top.add_widget(bell)
