@@ -244,10 +244,16 @@ class Seat(BoxLayout):
             self.ring._c.rgba = rgba(C.gold if svip >= 1 else (C.main if me else C.two))
             self.name.text = ("[b]%s[/b]" % user) if me else user
             fr = app().store.d.get("frame", "") if me else ""
+            if not fr and svip >= 1:
+                fr = "pulse_svip%d" % min(8, int(svip))      # SVIP's own moving crown frame
             if fr:
                 self.frame.source = A + ("frame_%s.zip" if str(fr).startswith("pulse_") else "frame_%s.png") % fr
+                self.frame.anim_delay = 1 / 12.0
                 self.frame.opacity = 1
-                self.pic.size = (dp(46), dp(46))
+                big = str(fr).startswith("pulse_svip")
+                self.frame.size = (dp(108), dp(108)) if big else (dp(86), dp(86))
+                self.pic.size = (dp(48), dp(48)) if big else (dp(46), dp(46))
+                self.halo.opacity = 0 if big else self.halo.opacity
             else:
                 self.frame.opacity = 0
         self.refresh_skin()
@@ -981,11 +987,11 @@ class MeTab(BoxLayout):
         av.add_widget(ring)
         av.add_widget(pic)
         frm = None
-        fr_id = s.d.get("frame") or ""          # no crest frame over the face by default
+        fr_id = s.d.get("frame") or (("pulse_svip%d" % min(lv, 8)) if lv else "")   # SVIP: moving crown frame
         if fr_id:
             pic.size = (dp(62), dp(62))
             frm = Image(source=A + ("frame_%s.zip" if str(fr_id).startswith("pulse_") else "frame_%s.png") % fr_id, size_hint=(None, None),
-                        size=(dp(112), dp(112)))
+                        size=(dp(140), dp(140)) if str(fr_id).startswith("pulse_svip") else (dp(112), dp(112)), anim_delay=1 / 12.0)
             av.add_widget(frm)
 
         def place(*a):
