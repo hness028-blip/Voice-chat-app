@@ -103,37 +103,105 @@ def chip(text, color, size=10, text_color=(1, 1, 1)):
     return look2.pill(text, color, size=size, text_color=text_color)
 
 
+_LV_TIERS = [   # (from level, dark, light) - wealth; charm uses the pink set
+    (0, (0.16, 0.55, 0.30), (0.45, 0.90, 0.55)),
+    (10, (0.10, 0.35, 0.80), (0.45, 0.75, 1.00)),
+    (20, (0.42, 0.18, 0.80), (0.78, 0.55, 1.00)),
+    (30, (0.80, 0.42, 0.05), (1.00, 0.82, 0.30)),
+    (50, (0.75, 0.08, 0.10), (1.00, 0.70, 0.25)),
+]
+_LV_CHARM = [
+    (0, (0.75, 0.25, 0.55), (1.00, 0.62, 0.85)),
+    (20, (0.62, 0.10, 0.55), (1.00, 0.50, 0.85)),
+    (40, (0.55, 0.05, 0.35), (1.00, 0.40, 0.65)),
+]
+_grad_cache = {}
+
+
+def _grad(c1, c2):
+    """small vertical gradient texture: light on top, dark at the bottom (glossy look)."""
+    k = (c1, c2)
+    if k not in _grad_cache:
+        from kivy.graphics.texture import Texture
+        h = 16
+        buf = bytearray()
+        for y in range(h):
+            f = y / (h - 1.0)                 # 0 = bottom
+            f = f ** 0.8
+            for c in range(3):
+                buf.append(int(255 * (c1[c] * (1 - f) + c2[c] * f)))
+            buf.append(255)
+        t = Texture.create(size=(1, h), colorfmt="rgba")
+        t.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
+        _grad_cache[k] = t
+    return _grad_cache[k]
+
+
 def lv_chip(kind, lv):
-    """Wealth / Charm level: small, readable pill with the tier icon."""
+    """Wealth / Charm level badge like the big apps: glossy two-tone pill, tier crest on the left,
+    bold "Lv.N", and a light that sweeps across. Higher levels shine brighter and faster."""
     u = ui()
+    from kivy.graphics import Color as _C, RoundedRectangle as _RR, Rectangle as _R
+    from kivy.uix.stencilview import StencilView
+    from kivy.animation import Animation
     try:
         import store5
-        colr, pic = store5.tier(lv)
+        _colr, pic = store5.tier(lv)
     except Exception:
-        colr, pic = ((0.4, 0.3, 0.9), "rw_star")
-    p = BoxLayout(size_hint=(None, None), size=(dp(56), dp(22)), padding=(dp(3), 0), spacing=dp(2))
-    u.round_bg(p, colr, dp(11), line=(1, 1, 1, 0.55))
-    ic = Image(source=A + pic + ".png", size_hint=(None, None), size=(dp(17), dp(17)), pos_hint={"center_y": 0.5})
-    p.add_widget(ic)
-    p.add_widget(u.Text("[b]%d[/b]" % lv, 12, (1, 1, 1), halign="center", wrap=False))
-    # alive: the icon turns like a coin; the higher the level, the faster and the more it shines
+        pic = "rw_star"
+    tiers = _LV_CHARM if kind == "c" else _LV_TIERS
+    dark, light = tiers[0][1], tiers[0][2]
+    for frm, d_, l_ in tiers:
+        if lv >= frm:
+            dark, light = d_, l_
+    w = dp(64)
+    p = FloatLayout(size_hint=(None, None), size=(w, dp(22)))
+    body = StencilView(size_hint=(None, None), size=(w - dp(8), dp(18)), pos_hint={"right": 1, "center_y": 0.5})
+    with body.canvas.before:
+        _C(1, 0.92, 0.6, 1)                                     # thin gold rim
+        rim = _RR(radius=[dp(9)])
+        _C(1, 1, 1, 1)
+        fill = _RR(radius=[dp(8)], texture=_grad(dark, light))
+        _C(1, 1, 1, 0.28)                                       # glossy top half
+        gloss = _RR(radius=[dp(8), dp(8), 0, 0])
+
+    def lay(wd, *x):
+        rim.pos, rim.size = wd.pos, wd.size
+        fill.pos, fill.size = (wd.x + dp(1), wd.y + dp(1)), (wd.width - dp(2), wd.height - dp(2))
+        gloss.pos, gloss.size = (wd.x + dp(1), wd.y + wd.height / 2), (wd.width - dp(2), wd.height / 2 - dp(1))
+    body.bind(pos=lay, size=lay)
+    with body.canvas.after:
+        sc = _C(1, 1, 1, 0.0)
+        sh = _R(size=(dp(10), dp(18)))
+    lab = u.Text("[b][i]Lv.%d[/i][/b]" % lv, 11, (1, 1, 1), halign="center", wrap=False,
+                 outline_width=1, outline_color=(*dark, 1), size_hint=(1, 1), pos_hint={"x": 0.12, "y": 0})
+    body.add_widget(lab)
+    p.add_widget(body)
+    crest = Image(source=A + pic + ".png", size_hint=(None, None), size=(dp(24), dp(24)),
+                  pos_hint={"x": -0.04, "center_y": 0.5})
+    p.add_widget(crest)
     try:
-        from kivy.animation import Animation
-        sp = max(0.35, 1.2 - lv / 100.0)
-        a = Animation(width=dp(3), d=sp, t="in_out_sine") + Animation(width=dp(17), d=sp, t="in_out_sine")
-        if lv >= 10:
-            a += Animation(opacity=0.55, d=0.25) + Animation(opacity=1, d=0.25)
-        a += Animation(d=max(0.2, 2.0 - lv / 40.0))
+        sp = max(0.5, 1.6 - lv / 60.0)
+        st = {"x": 0.0}
+
+        def sweep(dt):                               # light running across the badge
+            st["x"] = (st["x"] + dt / sp) % 1.6
+            f = st["x"]
+            sh.pos = (body.x + (body.width + dp(20)) * f - dp(20), body.y)
+            sc.a = (0.30 + min(0.45, lv / 120.0)) if f < 1.0 else 0.0
+        from kivy.clock import Clock
+        ev = Clock.schedule_interval(sweep, 1 / 30.0)
+        p.bind(parent=lambda wd, par: ev.cancel() if par is None else None)
+        a = Animation(size=(dp(27), dp(27)), d=0.6, t="in_out_sine") + Animation(size=(dp(23), dp(23)), d=0.6, t="in_out_sine")
         a.repeat = True
-        a.start(ic)
-        if lv >= 30:                       # glow that breathes around high levels
-            from kivy.graphics import Color as _C, RoundedRectangle as _RR
+        a.start(crest)
+        if lv >= 30:                                  # breathing glow around high levels
             with p.canvas.before:
-                gc = _C(1, 0.85, 0.4, 0.0)
-                gr = _RR(pos=(p.x - dp(2), p.y - dp(2)), size=(p.width + dp(4), p.height + dp(4)), radius=[dp(13)])
-            p.bind(pos=lambda w, *x: setattr(gr, "pos", (w.x - dp(2), w.y - dp(2))),
-                   size=lambda w, *x: setattr(gr, "size", (w.width + dp(4), w.height + dp(4))))
-            g = Animation(a=min(0.85, 0.25 + lv / 120.0), d=0.9) + Animation(a=0.05, d=0.9)
+                gc = _C(*light, 0.0)
+                gr = _RR(radius=[dp(12)])
+            p.bind(pos=lambda wd, *x: setattr(gr, "pos", (wd.x + dp(4), wd.y - dp(2))),
+                   size=lambda wd, *x: setattr(gr, "size", (wd.width - dp(2), wd.height + dp(4))))
+            g = Animation(a=min(0.8, 0.25 + lv / 120.0), d=0.9) + Animation(a=0.05, d=0.9)
             g.repeat = True
             g.start(gc)
     except Exception:
@@ -462,43 +530,62 @@ def my_profile_page():
     col.bind(minimum_height=col.setter("height"))
     # ---- hero header (like the big apps): banner, picture, name, ID, badges
     from kivy.graphics import Color as _Co, Rectangle as _Re, RoundedRectangle as _RR
-    hero = FloatLayout(size_hint_y=None, height=dp(178))
+    hero = BoxLayout(orientation="vertical", size_hint_y=None, padding=(dp(10), dp(10)), spacing=dp(8))
+    hero.bind(minimum_height=hero.setter("height"))
     with hero.canvas.before:
         _Co(1, 1, 1, 1)
         _bg = _RR(source=A + "banner_1.png", radius=[dp(18)])
-        _Co(0.10, 0.04, 0.18, 0.55)
+        _Co(0.10, 0.04, 0.18, 0.72)          # darker so the text and badges read clearly
         _sh = _RR(radius=[dp(18)])
 
     def _lay(*a):
         _bg.pos = _sh.pos = hero.pos
         _bg.size = _sh.size = hero.size
     hero.bind(pos=_lay, size=_lay)
-    av = M.social.avatar_widget(dp(96), s)
+    owner = is_owner_id(s["uid"])
+    special = owner or bool(s.d.get("pretty_id"))
+    top = BoxLayout(size_hint_y=None, height=dp(118), spacing=dp(8))
+    avbox = FloatLayout(size_hint=(None, None), size=(dp(118), dp(118)))   # room for frame wings
+    av = M.social.avatar_widget(dp(92), s)
     av.size_hint = (None, None)
-    av.pos_hint = {"x": 0.02, "center_y": 0.55}
-    hero.add_widget(av)
-    inf = BoxLayout(orientation="vertical", spacing=dp(2), size_hint=(0.64, 0.86),
-                    pos_hint={"right": 0.99, "center_y": 0.5})
+    av.pos_hint = {"center_x": 0.5, "center_y": 0.5}
+    avbox.add_widget(av)
+    top.add_widget(avbox)
+    inf = BoxLayout(orientation="vertical", spacing=dp(4), padding=(0, dp(14)))
     flag = s.d.get("country", "")
-    inf.add_widget(u.Text("[b]%s[/b]  [size=12sp]%s[/size]" % (s["name"], flag), 19, wrap=False, shorten=True,
-                          size_hint_y=None, height=dp(28)))
-    idr = BoxLayout(size_hint_y=None, height=dp(24), spacing=dp(6))
-    idr.add_widget(u.Text("[b]ID %s[/b]" % s["uid"], 13, GOLD, wrap=False, size_hint_x=None, width=dp(92)))
+    nm = M.owner_name_markup(26) if owner else "[b]%s[/b]" % s["name"]
+    inf.add_widget(u.Text("%s  [size=12sp]%s[/size]" % (nm, flag), 19, wrap=False, shorten=True,
+                          size_hint_y=None, height=dp(38)))
+    idr = BoxLayout(size_hint_y=None, height=dp(26), spacing=dp(6))
+    if special:          # one red glowing ID only (no second plain ID)
+        idr.add_widget(chip("ID %s" % s["uid"], (0.85, 0.10, 0.16)))
+    else:
+        idr.add_widget(u.Text("[b]ID %s[/b]" % s["uid"], 13, GOLD, wrap=False, size_hint_x=None, width=dp(92)))
     cp = u.Btn("Copy", (1, 1, 1, 0.18), size=10, size_hint=(None, None), width=dp(50), height=dp(22), radius=dp(11))
     cp.bind(on_release=lambda *a: copy_id(s["uid"]))
     idr.add_widget(cp)
     idr.add_widget(Widget())
     inf.add_widget(idr)
-    inf.add_widget(chips_row(my_chips(s)))
+    top.add_widget(inf)
+    hero.add_widget(top)
+    # badges on their own full-width rows under the picture (never over the banner text)
+    chips = [w for w in my_chips(s) if not (special and isinstance(getattr(w, "text", None), str)
+                                           and str(w.text).replace("[b]", "").startswith("ID "))]
+    hero.add_widget(chips_row(chips, height=dp(26)))
     try:
         import art
-        owner = str(s["uid"]) == "143"
         if vip_lv(s) > 0 or s.svip() >= 5 or owner:      # nameplate only once you have VIP / SVIP5+
-            np_ = art.Art(art.nameplate_for(vip_lv(s), s.svip(), owner), size_hint=(None, None), size=(dp(150), dp(52)))
-            inf.add_widget(np_)
+            npb = FloatLayout(size_hint_y=None, height=dp(56))
+            np_ = art.Art(art.nameplate_for(vip_lv(s), s.svip(), owner), size_hint=(None, None), size=(dp(170), dp(56)),
+                          pos_hint={"center_x": 0.5, "center_y": 0.5})
+            npb.add_widget(np_)
+            # the name sits inside the plate so it is never empty
+            npb.add_widget(u.Text(M.owner_name_markup(15) if owner else "[b]%s[/b]" % s["name"], 13, GOLD,
+                                  halign="center", wrap=False, shorten=True, size_hint=(None, None), size=(dp(110), dp(24)),
+                                  pos_hint={"center_x": 0.5, "center_y": 0.5}))
+            hero.add_widget(npb)
     except Exception:
         traceback.print_exc()
-    hero.add_widget(inf)
     col.add_widget(hero)
     # ---- counts
     stats = BoxLayout(size_hint_y=None, height=dp(58))
@@ -540,7 +627,7 @@ def my_profile_page():
         rows.insert(0, ("Owner Panel", lambda: M.app().open_named("owner")))
     for label, fn in rows:
         r = Tap(size_hint_y=None, height=dp(50), padding=(dp(12), 0))
-        r.add_widget(u.Text(label, 15, wrap=False))
+        r.add_widget(u.Text(label, 16, wrap=False, halign="left"))
         r.add_widget(u.Text(">", 16, M.C.sub, halign="right", size_hint_x=None, width=dp(24)))
         r.bind(on_release=lambda *a, fn=fn: (mv.dismiss(), fn()))
         menu.add_widget(r)
