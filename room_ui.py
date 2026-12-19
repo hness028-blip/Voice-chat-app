@@ -236,7 +236,7 @@ def toggle_lock(room, seat):
     lst = locked(room)
     if seat.n in lst:
         lst.remove(seat.n)
-        M.toast("Seat %d khul gayi" % seat.n, M.C.mint)
+        M.toast("Seat %d unlocked" % seat.n, M.C.mint)
     else:
         lst.append(seat.n)
         M.toast("Seat %d locked" % seat.n)
@@ -284,13 +284,13 @@ def open_emoji_panel(room):
     def dice():
         n = random.randint(1, 6)
         room.my_seat.show_emoji(M.A + "dice_%d.png" % n)
-        room.say_sys("%s ne dice phenka: %d" % (name, n))
+        room.say_sys("%s rolled the dice: %d" % (name, n))
         done()
 
     def dice3():
         ns = [random.randint(1, 6) for _ in range(3)]
         room.my_seat.show_emoji(M.A + "dice_%d.png" % ns[0])
-        room.say_sys("%s ne 3 dice phenke: %s  (kul %d)" % (name, " ".join(map(str, ns)), sum(ns)))
+        room.say_sys("%s rolled 3 dice: %s  (total %d)" % (name, " ".join(map(str, ns)), sum(ns)))
         done()
 
     def lucky_no():
@@ -342,9 +342,9 @@ def open_menu(room):
     body.add_widget(grid([
         ("bd_luckybox", "Lucky Box", lambda: lucky_box(room)),
         ("bd_pk", "PK", lambda: start_pk(room)),
-        ("bd_video", "Video", lambda: M.toast("Video room coming soon")),
+        ("bd_video", "Video", lambda: M.music.open_music(room)),
         ("bd_player", "Games", lambda: M.games_free.open_room_games(room)),
-        ("ic_music", "Music", lambda: M.toast("Music player coming soon")),
+        ("ic_music", "Music", lambda: M.music.open_music(room)),
         ("ic_theme", "Room Theme", lambda: room_theme(room)),
         ("ic_wall", "Wallpaper", lambda: next_wallpaper(room)),
     ]))
@@ -568,9 +568,9 @@ def blacklist(room):
     col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
     col.bind(minimum_height=col.setter("height"))
     for nm in list(lst):
-        b = M.Btn("%s   -   hatao" % nm, M.C.soft, M.C.text, 14, height=dp(44))
+        b = M.Btn("%s   -   remove" % nm, M.C.soft, M.C.text, 14, height=dp(44))
         b.bind(on_release=lambda *a, nm=nm: (lst.remove(nm), M.app().store.save(),
-                                             mv.dismiss(), M.toast("%s blacklist se hata" % nm)))
+                                             mv.dismiss(), M.toast("%s removed from blacklist" % nm)))
         col.add_widget(b)
     if not lst:
         col.add_widget(M.Text("Blacklist is empty. Add from someone's profile.", 13,
@@ -595,7 +595,7 @@ def open_inbox(room, to_uid=""):
                    size_hint_y=None, height=dp(44), background_color=M.rgba(M.C.soft),
                    foreground_color=M.rgba(M.C.text))
     box.add_widget(to)
-    msg = TextInput(hint_text="Message likhein...", multiline=False, size_hint_y=None, height=dp(44),
+    msg = TextInput(hint_text="Write a message...", multiline=False, size_hint_y=None, height=dp(44),
                     background_color=M.rgba(M.C.soft), foreground_color=M.rgba(M.C.text))
     box.add_widget(msg)
     send = M.Btn("Send", M.C.main)

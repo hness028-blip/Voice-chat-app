@@ -162,6 +162,21 @@ public class VcVoice {
         if (engine != null) engine.muteAllRemoteAudioStreams(!on);
     }
 
+    /** Room music: mixes a song into my mic stream (people in the room hear it). 0 = ok. */
+    public static int mix(String src) {
+        if (engine == null || !joined) return -1;
+        return engine.startAudioMixing(src, false, -1);
+    }
+
+    public static void mixPause(boolean p) {
+        if (engine == null) return;
+        if (p) engine.pauseAudioMixing(); else engine.resumeAudioMixing();
+    }
+
+    public static void mixStop() {
+        if (engine != null) engine.stopAudioMixing();
+    }
+
     public static boolean isJoined() { return joined; }
     public static String lastError() { return err; }
     public static int myVolume() { return myVol; }

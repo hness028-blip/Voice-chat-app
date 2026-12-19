@@ -32,7 +32,7 @@ def staff_call(s, what, payload):
     import urllib.request
     url = (s.admin.get("server") or "").rstrip("/")
     if not url:
-        return None, "Server set nahi hai"
+        return None, "Server is not set"
     try:
         import certifi
         ctx = ssl.create_default_context(cafile=certifi.where())
@@ -53,7 +53,7 @@ def staff_call(s, what, payload):
         except Exception:
             return None, "HTTP %s" % e.code
     except Exception as e:
-        return None, "Server tak nahi pohncha: %s" % e
+        return None, "Could not reach the server: %s" % e
 
 
 def is_staff(s):
@@ -89,7 +89,7 @@ def build_staff(col):
     col.add_widget(Text("[b]%s[/b]  -  ID %s" % (role or "No role", s["uid"]), 16,
                         size_hint_y=None, height=dp(28)))
     if not s.d.get("staff_key"):
-        col.add_widget(Text("Owner se mila hua 6-digit Staff Key likhein.", 13, C.sub,
+        col.add_widget(Text("Enter the 6-digit Staff Key from the owner.", 13, C.sub,
                             size_hint_y=None, height=dp(24)))
         k = field("Staff Key", True)
         col.add_widget(k)
@@ -142,17 +142,17 @@ def build_staff(col):
         if not tid.text.strip():
             return
         call("lookup", {"target": tid.text.strip()},
-             lambda r: "Mil gaya" if r.get("found") else "Ye ID nahi mili",
+             lambda r: "Found" if r.get("found") else "ID not found",
              lambda r: setattr(who, "text", ("%s  %s  %s" % (r.get("name", ""), r.get("role", ""),
                                                             "BLOCKED" if r.get("blocked") else ""))
-                               if r.get("found") else "Ye ID nahi mili"))
+                               if r.get("found") else "ID not found"))
     lb = Btn("Check ID", C.soft, size=12, height=dp(36))
     lb.bind(on_release=lookup)
     card.add_widget(lb)
 
     def need_id():
         if not tid.text.strip():
-            toast("ID likhein", C.red)
+            toast("Enter an ID", C.red)
             return False
         return True
 
@@ -167,7 +167,7 @@ def build_staff(col):
         card.add_widget(row)
         extra += 50
     if role == "Super Admin":
-        card.add_widget(Text("[b]Role dein[/b]", 13, size_hint_y=None, height=dp(22)))
+        card.add_widget(Text("[b]Give role[/b]", 13, size_hint_y=None, height=dp(22)))
         rg = GridLayout(cols=4, spacing=dp(6), size_hint_y=None, height=dp(92))
         for rl in ("Admin", "Reseller", "CS", "Host", "Agency", "BD", "Agent", "None"):
             rb = Btn(rl, (0.45, 0.20, 0.70) if rl != "None" else C.soft, size=12, height=dp(42))
@@ -185,10 +185,10 @@ def build_staff(col):
 
         def sell(*a):
             if not need_id() or not amt.text.strip():
-                return toast("ID aur coins likhein", C.red)
+                return toast("Enter ID and coins", C.red)
             n = int(amt.text)
             call("sell", {"target": tid.text.strip(), "coins": n},
-                 lambda r: "%s coins ID %s ko gaye. Baqi stock: %s" % (fmt(n), tid.text, fmt(r.get("stock", 0))))
+                 lambda r: "%s coins sent to ID %s. Stock left: %s" % (fmt(n), tid.text, fmt(r.get("stock", 0))))
         sb.bind(on_release=sell)
         card.add_widget(sb)
         extra += 100
@@ -205,9 +205,9 @@ def build_staff(col):
             if e:
                 rep.text = e
                 return
-            rep.text = "\n".join("- %s (%s) ne %s (%s) ki shikayat: %s" % (
+            rep.text = "\n".join("- %s (%s) reported %s (%s): %s" % (
                 x.get("from_name", ""), x.get("from", ""), x.get("against_name", ""),
-                x.get("against", ""), x.get("reason", "")) for x in res) or "Koi complaint nahi"
+                x.get("against", ""), x.get("reason", "")) for x in res) or "No complaints"
         rb.bind(on_release=lambda *a: M._bg_call(lambda: staff_call(s, "reports", {}), show))
         col.add_widget(rb)
         col.add_widget(rep)

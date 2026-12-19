@@ -1,3 +1,5 @@
+import os
+os.environ.setdefault("KIVY_METRICS_FONTSCALE", "0.85")  # smaller, normal app text (not big)
 # Voice Chat App - first build (design + rooms + gifts + coins + SVIP + family + games).
 # Real voice between phones comes later with a voice service (e.g. Agora).
 import random
@@ -8,6 +10,7 @@ import time
 import games2
 import games3
 import room_ui
+import music
 import voice
 
 from kivy.animation import Animation
@@ -558,7 +561,7 @@ class RoomScreen(Screen):
             b.bind(on_release=lambda *a, rs=rs: send(rs))
             g.add_widget(b)
         box.add_widget(g)
-        other = TextInput(hint_text="Ya khud likhein...", size_hint_y=None, height=dp(70),
+        other = TextInput(hint_text="Or write your own...", size_hint_y=None, height=dp(70),
                           font_size=dp(14))
         box.add_widget(other)
         ok = Btn("Send", C.red)
@@ -714,7 +717,7 @@ class RoomScreen(Screen):
                     best = max(best, m)
                 if won:
                     s.add(won)
-                    self.say_sys("LUCKY! %s ne %s coins jeete (x%d)" % (s["name"], fmt(won), best))
+                    self.say_sys("LUCKY! %s won %s coins (x%d)" % (s["name"], fmt(won), best))
             self.coin_lbl.text = "Coins: [b]%s[/b]" % fmt(s["coins"])
             app().refresh()
             mv.dismiss()
@@ -923,7 +926,7 @@ class FamilyTab(BoxLayout):
             toast("Enter family name")
             return
         app().store["family"] = nm[:20]
-        toast("Family ban gayi!", C.mint)
+        toast("Family created!", C.mint)
         app().refresh()
 
     def checkin(self, today):
@@ -1244,7 +1247,7 @@ def build_frames(col):
         elif owned:
             sub = "Lagayein"
         elif locked:
-            sub = "SVIP%d chahiye" % need
+            sub = "Needs SVIP%d" % need
         else:
             sub = "%s coins" % fmt(price)
         tl = Tile(A + "frame_%s.png" % fid, name, sub, img=dp(96), size=14,
@@ -1260,7 +1263,7 @@ def build_frames(col):
         owned = list(s.d.get("frames_owned", []))
         if fid in owned:
             s["frame"] = "" if s.d.get("frame") == fid else fid
-            toast("Frame removed" if not s["frame"] else "%s frame lag gaya!" % name, C.mint)
+            toast("Frame removed" if not s["frame"] else "%s frame equipped!" % name, C.mint)
         elif s.svip() < need:
             toast("This frame unlocks at SVIP%d" % need, C.red)
             return
@@ -1413,7 +1416,7 @@ def build_owner(col):
         staff_txt.text = "\n".join("%s  ID %s  %s  key: %s%s" % (
             x.get("role", ""), x.get("uid", ""), x.get("name", ""), x.get("staff_key", "-"),
             ("  stock: %s" % fmt(x.get("stock", 0))) if x.get("role") == "Reseller" else "")
-            for x in (r or [])) or "Abhi koi staff nahi"
+            for x in (r or [])) or "No staff yet"
     sb.bind(on_release=lambda *a: _bg_call(lambda: s.admin_call("staff"), show_staff))
     col.add_widget(sb)
     col.add_widget(staff_txt)
@@ -1435,7 +1438,7 @@ def build_owner(col):
         _bg_call(lambda: s.admin_call("set_role", {"uid": uid.text.strip(), "role": rl}),
                  lambda r, e: toast(e or ("ID %s is now %s%s" % (
                      uid.text, rl or "a normal user",
-                     ("  -  Staff Key: %s (ye unhe dein)" % r["staff_key"]) if (r or {}).get("staff_key") else "")),
+                     ("  -  Staff Key: %s (give it to them)" % r["staff_key"]) if (r or {}).get("staff_key") else "")),
                      C.red if e else C.mint))
 
     def send_coins(n):
@@ -2103,6 +2106,7 @@ import games_free  # noqa: E402
 games_free.M = sys.modules[__name__]
 games3.M = sys.modules[__name__]
 room_ui.M = sys.modules[__name__]
+music.M = sys.modules[__name__]
 import chat_tab  # noqa: E402
 chat_tab.M = sys.modules[__name__]
 import look2  # noqa: E402  (room, gifts, CP, profile, room info, SVIP like the reference)

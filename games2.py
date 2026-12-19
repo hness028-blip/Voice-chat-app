@@ -255,7 +255,7 @@ def greedy_game():
                 k = FOODS[st["pick"]][2] if win else 0
                 m.pay(st, k)
                 res.text = ("[b]Win! x%d +%s[/b]" % (k, fmt(st["bet"] * k)) if win
-                            else "%s par ruka" % FOODS[lit][1])
+                            else "Stopped on %s" % FOODS[lit][1])
                 st["busy"] = False
                 return
             Clock.schedule_once(step, 0.05 + (cnt["n"] / float(steps)) ** 3 * 0.35)

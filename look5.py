@@ -397,7 +397,7 @@ def days_text(key):
     try:
         import store5
         d = store5.days_left(key) if key else 0
-        return ("%d din baqi" % d) if d else "Hamesha"
+        return ("%d days left" % d) if d else "Forever"
     except Exception:
         return ""
 
@@ -521,7 +521,7 @@ def my_profile_page():
     col.add_widget(u.Text("Tap any item to see it play.", 10, M.C.sub, size_hint_y=None, height=dp(16)))
     # owned, not worn
     rest = owned_not_worn(s)
-    col.add_widget(_section("Mere paas hain (not worn)"))
+    col.add_widget(_section("In my bag (not worn)"))
     if not rest:
         col.add_widget(u.Text("Nothing else yet - visit the Store.", 12, M.C.sub, size_hint_y=None, height=dp(22)))
     for nm, pic, kind, key in rest:
@@ -538,7 +538,7 @@ def my_profile_page():
             import store5
             store5.equip(key, kind)
             mv.dismiss()
-            M.toast("Laga diya", M.C.mint)
+            M.toast("Equipped", M.C.mint)
             Clock.schedule_once(lambda dt: my_profile_page(), 0.2)
         b.bind(on_release=wear)
         r.add_widget(b)
@@ -560,12 +560,12 @@ def my_profile_page():
 def ago(t):
     d = max(0, time.time() - t / 1000.0)
     if d < 60:
-        return "abhi"
+        return "just now"
     if d < 3600:
-        return "%d min pehle" % (d // 60)
+        return "%d min ago" % (d // 60)
     if d < 86400:
-        return "%d ghante pehle" % (d // 3600)
-    return "%d din pehle" % (d // 86400)
+        return "%d h ago" % (d // 3600)
+    return "%d days ago" % (d // 86400)
 
 
 def when(t):
