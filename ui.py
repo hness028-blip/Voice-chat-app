@@ -194,10 +194,13 @@ class Card(BoxLayout):
         round_bg(self, color or C.card, radius, shadow, line)
 
 
+FONT_K = 0.86            # whole-app font size (smaller, like the reference apps)
+
+
 class Text(Label):
     def __init__(self, text="", size=15, color=None, bold=False, halign="left", wrap=True, **kw):
         kw.setdefault("markup", True)
-        super().__init__(text=text, font_size=sp(size), color=rgba(color or C.text),
+        super().__init__(text=text, font_size=sp(size * FONT_K), color=rgba(color or C.text),
                          bold=bold, halign=halign, valign="middle", **kw)
         if wrap:
             self.bind(size=lambda *a: setattr(self, "text_size", (self.width, None)))
@@ -214,7 +217,7 @@ class Btn(ButtonBehavior, Label):
     def __init__(self, text="", color=None, text_color=None, size=15, radius=dp(22), **kw):
         kw.setdefault("size_hint_y", None)
         kw.setdefault("height", dp(46))
-        super().__init__(text=text, font_size=sp(size), bold=True, markup=True,
+        super().__init__(text=text, font_size=sp(size * FONT_K), bold=True, markup=True,
                          color=rgba(text_color or C.white), halign="center", valign="middle", **kw)
         self.bind(size=lambda *a: setattr(self, "text_size", self.size))
         self._col = round_bg(self, color or C.main, radius, depth=True)
