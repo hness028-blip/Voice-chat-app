@@ -635,7 +635,11 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     b1.add_widget(pill("C %d" % max(1, level_of(s.d.get("received", 0) if me else exp)),
                        (0.10, 0.45, 0.55)))
     if fam:
-        b1.add_widget(pill(fam[:10], (0.25, 0.15, 0.40), text_color=GOLD))
+        try:
+            import look5 as _l5f
+            b1.add_widget(_l5f.family_badge(fam, dp(24)))
+        except Exception:
+            b1.add_widget(pill(fam[:10], (0.25, 0.15, 0.40), text_color=GOLD))
     b1.add_widget(Widget())
     col.add_widget(b1)
     rl = roles(s, me)

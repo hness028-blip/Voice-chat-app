@@ -70,6 +70,20 @@ def vip_lv(s):
         return 0
 
 
+def family_badge(name, h=None):
+    """Family badge: the owner's golden dragon badge with the family name on the plate."""
+    h = h or dp(22)
+    w = h * 2.264
+    box = FloatLayout(size_hint=(None, None), size=(w, h))
+    box.add_widget(Image(source=A + "family_dragon.png", fit_mode="fill", size_hint=(1, 1), pos_hint={"x": 0, "y": 0}))
+    lb = ui().Text("[b][i]%s[/i][/b]" % (name or "FAMILY")[:10], 11, (1, 0.95, 0.84), halign="center", wrap=False,
+                   shorten=True, outline_width=1, outline_color=(0.25, 0.0, 0.0, 1),
+                   size_hint=(0.52, 0.6), pos_hint={"x": 0.40, "center_y": 0.5})
+    lb.bind(size=lambda w_, *x: setattr(w_, "font_size", max(dp(8), w_.height * 0.62)))
+    box.add_widget(lb)
+    return box
+
+
 def vip_badge(lv, h=None):
     h = h or dp(22)
     k = max(1, min(8, lv))
@@ -275,7 +289,7 @@ def my_chips(s):
         items.append(vip_badge(vip_lv(s)))
     items += [lv_chip("w", wealth_lv(s)), lv_chip("c", charm_lv(s))]
     if s.d.get("family"):
-        items.append(chip(s.d["family"][:10], (0.20, 0.50, 0.80)))
+        items.append(family_badge(s.d["family"]))
     if is_owner_id(s["uid"]):
         items += [chip("OWNER", (0.80, 0.08, 0.08)), chip("CEO", (0.85, 0.58, 0.05))]
     seen = {"OWNER", "CEO"} if is_owner_id(s["uid"]) else set()
