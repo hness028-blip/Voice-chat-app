@@ -514,12 +514,27 @@ def section_card(title):
     return c
 
 
-def open_profile_page(name=None, uid=None, seat=None, room=None):
+def open_profile_page(name=None, uid=None, seat=None, room=None, info=None):
     a = M.app()
     s = a.store
-    me = name is None or name == s["name"]
+    # it is me only by my own ID (another account with the same name is NOT me)
+    me = (str(uid) == str(s["uid"])) if uid else (name is None or name == s["name"])
     name = name or s["name"]
-    uid = uid or (s["uid"] if me else str(100000 + abs(hash(name)) % 900000))
+    uid = str(uid or (s["uid"] if me else ""))
+    if not me and info is None and uid.isdigit():
+        # load the person's real VIP / SVIP / levels / family / followers first, then open
+        def _got(r, e):
+            open_profile_page(name, uid, seat, room, info=(r if (r and r.get("found")) else {}))
+        M._bg_call(lambda: s._post("/vc/user", {"uid": uid, "me": "" if s.hidden() else s["uid"]}), _got)
+        return
+    info = info or {}
+    try:
+        import look5 as _l5x
+        WL = _l5x.wealth_lv(s) if me else max(1, int(info.get("wl", 0) or 1))
+        CL = _l5x.charm_lv(s) if me else max(1, int(info.get("cl", 0) or 1))
+        VIPX = _l5x.vip_lv(s) if me else int(info.get("vip", 0) or 0)
+    except Exception:
+        WL, CL, VIPX = 1, 1, 0
     mv = ModalView(size_hint=(1, 1), background="", background_color=(0, 0, 0, 1),
                    auto_dismiss=False)
     root = BoxLayout(orientation="vertical")
@@ -548,36 +563,43 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     back.add_widget(Text("[b]<[/b]", 22, (1, 1, 1), halign="center"))
     back.bind(on_release=lambda *x: mv.dismiss())
     cover.add_widget(back)
-    vis = Text("Today's visitors: %d" % s.d.get("visitors", 0), 12, (1, 1, 1), halign="center",
+    vis = Text("Today's visitors: %d" % (s.d.get("visitors_count", s.d.get("visitors", 0)) if me else int(info.get("visitors", 0) or 0)), 12, (1, 1, 1), halign="center",
                size_hint=(None, None), width=dp(150), height=dp(28), pos_hint={"right": 0.98, "top": 0.95})
     round_bg(vis, (0, 0, 0, 0.5), dp(14))
     cover.add_widget(vis)
-    fam_av = FloatLayout(size_hint=(None, None), size=(dp(92), dp(104)), pos_hint={"x": 0.0, "y": 0.0})
-    with fam_av.canvas.before:
-        Color(*GOLD, 1)
-        fe = RoundedRectangle(radius=[dp(14)])
-        Color(*WARM, 1)
-        fi = RoundedRectangle(radius=[dp(12)])
+    # AYOME style: big round picture with the worn frame (wings for high SVIP), family tag under it
+    fam_av = FloatLayout(size_hint=(None, None), size=(dp(132), dp(140)), pos_hint={"x": -0.01, "y": -0.04})
+    if me:
+        _ph = M.social.avatar_widget(dp(128), s)
+        _ph.pos_hint = {"center_x": 0.5, "top": 1}
+    else:
+        _ph = FloatLayout(size_hint=(None, None), size=(dp(128), dp(128)), pos_hint={"center_x": 0.5, "top": 1})
+        with _ph.canvas.before:
+            Color(*GOLD, 1)
+            _ring = Ellipse()
 
-    def fa(*x):
-        fe.pos, fe.size = fam_av.pos, fam_av.size
-        fi.pos, fi.size = (fam_av.x + dp(3), fam_av.y + dp(3)), (fam_av.width - dp(6), fam_av.height - dp(6))
-    fam_av.bind(pos=fa, size=fa)
-    _ph = Image(source=(M.social.avatar_src(s) if me else A + "avatar.png"), fit_mode="cover",
-                size_hint=(None, None), size=(dp(68), dp(68)), pos_hint={"center_x": 0.5, "top": 0.93})
-    try:
-        from look4 import make_round
-        make_round(_ph)
-    except Exception:
-        pass
+        def _rl(*x):
+            _ring.pos = (_ph.center_x - dp(45), _ph.center_y - dp(45))
+            _ring.size = (dp(90), dp(90))
+        _ph.bind(pos=_rl, size=_rl)
+        _img = Image(source=A + "avatar.png", fit_mode="cover", size_hint=(None, None), size=(dp(84), dp(84)),
+                     pos_hint={"center_x": 0.5, "center_y": 0.5})
+        try:
+            from look4 import make_round
+            make_round(_img)
+        except Exception:
+            pass
+        _ph.add_widget(_img)
     fam_av.add_widget(_ph)
-    fam = s["family"] if me else ""
-    ft = pill(("FAMILY " + ("LEADER" if me and fam else "")) if fam else "NO FAMILY",
-              (0.30, 0.15, 0.45), size=9, text_color=GOLD)
-    ft.pos_hint = {"center_x": 0.5, "y": 0.03}
-    fam_av.add_widget(ft)
+    fam = s["family"] if me else str(info.get("fam", "") or "")
+    if fam:
+        ft = pill("FAMILY " + ("LEADER" if me else fam[:8].upper()), (0.30, 0.15, 0.45), size=9, text_color=GOLD)
+        ft.pos_hint = {"center_x": 0.5, "y": 0.0}
+        fam_av.add_widget(ft)
     cover.add_widget(fam_av)
-    sv_lv = s.svip() if me else 0
+    sv_lv = s.svip() if me else int(info.get("svip", 0) or 0)
+    if uid == "143":
+        sv_lv, VIPX = 8, 8
     if sv_lv:
         emb = FloatLayout(size_hint=(None, None), size=(dp(110), dp(110)),
                           pos_hint={"right": 1.0, "y": -0.05})
@@ -589,21 +611,20 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
 
     # name, level, country, online
     nm_row = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
-    _own = (me and str(s["uid"]) == "143") or name in ("ShutUp", "SHUT UP")
+    _own = uid == "143"
     nm_lbl = Text(M.owner_name_markup(30) if _own else "[b]%s[/b]" % name.upper(), 26, (0.45, 0.80, 1.0) if not sv_lv else GOLD,
                   wrap=False, size_hint_x=None, outline_width=1, outline_color=(0, 0, 0, 0.6))
     nm_lbl.texture_update()
     nm_lbl.width = nm_lbl.texture_size[0] + dp(4)
     nm_row.add_widget(nm_lbl)
-    exp = s["sent"] if me else abs(hash(name)) % 400000
-    nm_row.add_widget(pill("%d" % level_of(exp), (0.20, 0.30, 0.70)))
+    nm_row.add_widget(pill("%d" % WL, (0.20, 0.30, 0.70)))
     nm_row.add_widget(pill(s.d.get("country", "PK"), (0.05, 0.40, 0.15)))
     on = pill("On-line", (0.03, 0.22, 0.12), text_color=(0.3, 0.95, 0.4))
     nm_row.add_widget(on)
     nm_row.add_widget(Widget())
     col.add_widget(nm_row)
     id_row = BoxLayout(size_hint_y=None, height=dp(26), spacing=dp(6))
-    _special = _own or (me and s.d.get("pretty_id"))
+    _special = _own or (me and s.d.get("pretty_id")) or bool(info.get("pretty"))
     idp = pill("ID  %s" % uid, (0.85, 0.10, 0.16) if _special else (0.55, 0.30, 0.12), size=13 if _special else 12)
     id_row.add_widget(idp)
     cp = Tap(size_hint_x=None, width=dp(46))
@@ -619,20 +640,20 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
         b1.add_widget(pill("SVIP%d" % sv_lv, (0.65, 0.08, 0.12), text_color=GOLD))
     try:
         import fx_real
-        b1.add_widget(Image(source=fx_real.id_level_pic(level_of(exp)), anim_delay=0.1,
+        b1.add_widget(Image(source=fx_real.id_level_pic(WL), anim_delay=0.1,
                             size_hint_x=None, width=dp(26)))
     except Exception:
         pass
     try:
         import look5 as _l5
-        _v1 = _l5.vip_lv(s) if me else min(8, level_of(exp) // 10)
+        _v1 = VIPX
         if _v1 > 0:
             b1.add_widget(_l5.vip_badge(_v1, dp(24)))
     except Exception:
         pass
-    b1.add_widget(pill("Lv.%d" % level_of(exp), (0.45, 0.30, 0.05), text_color=GOLD))
-    b1.add_widget(pill("W %d" % max(1, level_of(exp) // 2), (0.15, 0.30, 0.65)))
-    b1.add_widget(pill("C %d" % max(1, level_of(s.d.get("received", 0) if me else exp)),
+    b1.add_widget(pill("Lv.%d" % WL, (0.45, 0.30, 0.05), text_color=GOLD))
+    b1.add_widget(pill("W %d" % WL, (0.15, 0.30, 0.65)))
+    b1.add_widget(pill("C %d" % CL,
                        (0.10, 0.45, 0.55)))
     if fam:
         try:
@@ -642,7 +663,11 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
             b1.add_widget(pill(fam[:10], (0.25, 0.15, 0.40), text_color=GOLD))
     b1.add_widget(Widget())
     col.add_widget(b1)
-    rl = roles(s, me)
+    rl = roles(s, me) if (me or uid != "143") else roles(s, True)
+    if not me and uid != "143" and info.get("role"):
+        rl = [role_tag(info["role"])]
+    if uid == "143" and not me:
+        rl = [("OWNER", (0.80, 0.08, 0.08)), ("CEO", (0.85, 0.60, 0.05)), ("Official", (0.10, 0.45, 0.85))]
     if rl:
         b2 = BoxLayout(size_hint_y=None, height=dp(24), spacing=dp(6))
         for nm_, c_ in rl:
@@ -655,9 +680,9 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     # stats card
     stats = BoxLayout(size_hint_y=None, height=dp(78), padding=(dp(8), dp(10)))
     round_bg(stats, WARM2, dp(18), line=(0.95, 0.55, 0.20))
-    fol = len(s.d.get("following", [])) if me else abs(hash(name)) % 90
-    fans = s.d.get("fans", 0) if me else abs(hash(name + "f")) % 2000
-    sent = s["sent"] if me else abs(hash(name + "s")) % 900000
+    fol = len(s.d.get("following", [])) if me else int(info.get("following", 0) or 0)
+    fans = int(s.d.get("fans", 0) or len(s.d.get("followers_ids", []))) if me else int(info.get("followers", 0) or 0)
+    sent = s["sent"] if me else 0
     recv = s.d.get("received", 0) if me else (seat.hearts if seat else 0)
     for v, k in ((fol, "Following"), (fans, "Follower"), (sent, "Send"), (recv, "Receive")):
         c = BoxLayout(orientation="vertical")
@@ -676,10 +701,10 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     if me and str(s["uid"]) == "143":
         plates = [("Family Member", (0.30, 0.15, 0.45)), ("Family Leader", (0.30, 0.15, 0.45))]
     import art as _art
-    _owner = me and str(s["uid"]) == "143"
+    _owner = uid == "143"
     try:
         import look5 as _l5n
-        _vip = _l5n.vip_lv(s) if me else min(8, level_of(exp) // 10)
+        _vip = VIPX
     except Exception:
         _vip = 0
     nr.height = dp(56)
@@ -720,7 +745,7 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
         im = _art2.Art("badge_svip%d" % k)
         im.opacity = 1 if k <= have else 0.25
         bg_.add_widget(im)
-    lvl = level_of(exp)
+    lvl = WL
     for pic, need in (("badge_mic", 1), ("badge_flame", 3), ("badge_diamond", 5), ("badge_shield", 8),
                       ("badge_wealth", 12), ("badge_crown", 20)):
         import fx_real
@@ -749,11 +774,23 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
         elif i == 1:
             dr = section_card("Dress")
             g = GridLayout(cols=3, spacing=dp(8), size_hint_y=None, height=dp(120))
-            d_ = s.d if me else {}
+            # what is really worn: own items, else what the VIP / SVIP level gives
+            worn = {}
+            try:
+                import look5 as _l5w
+                if me:
+                    for t_ in _l5w.worn_items(s):
+                        worn.setdefault(t_[3], t_[2])
+            except Exception:
+                pass
+            if sv_lv:
+                worn.setdefault("frame", "frame_pulse_svip%d" % min(sv_lv, 8))
+                worn.setdefault("car", "vehicle_%d" % min(sv_lv, 6))
+                worn.setdefault("bubble", "bubble_svip%d" % min(sv_lv, 8))
             for key, lab in (("frame", "Frame"), ("car", "Vehicle"), ("bubble", "Bubble")):
                 cell = BoxLayout(orientation="vertical")
                 round_bg(cell, (0.45, 0.18, 0.08), dp(12))
-                v = str(d_.get(key) or "")
+                v = str(worn.get(key) or "")
                 if v:
                     try:
                         import art as _a3

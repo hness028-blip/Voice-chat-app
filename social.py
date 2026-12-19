@@ -65,6 +65,57 @@ def frame_hole(fid):
     return _HOLES.get(fid)
 
 
+def share_dp(bmp):
+    """Send a small copy of my picture to the server so everyone sees my DP (seats, chat, cards)."""
+    try:
+        from jnius import autoclass
+        Bitmap = autoclass("android.graphics.Bitmap")
+        CompressFormat = autoclass("android.graphics.Bitmap$CompressFormat")
+        BAOS = autoclass("java.io.ByteArrayOutputStream")
+        B64 = autoclass("android.util.Base64")
+        sm = Bitmap.createScaledBitmap(bmp, 160, 160, True)
+        bo = BAOS()
+        sm.compress(CompressFormat.JPEG, 80, bo)
+        b64 = str(B64.encodeToString(bo.toByteArray(), 2))   # NO_WRAP
+        st = store()
+        import threading
+        threading.Thread(target=lambda: st._post("/vc/pic/save", {"uid": st["uid"], "b64": b64}), daemon=True).start()
+    except Exception:
+        traceback.print_exc()
+
+
+def ensure_dp_shared():
+    """Shares my current DP once (for pictures chosen before sharing existed)."""
+    try:
+        st = store()
+        av = st.d.get("avatar", "") or ""
+        if "user_dp" not in av or not av.endswith(".jpg") or st.d.get("dp_shared") == av:
+            return
+        path = av if os.path.isabs(av) else os.path.join(M.app().user_data_dir, os.path.basename(av))
+        if not os.path.exists(path):
+            return
+        from jnius import autoclass
+        bmp = autoclass("android.graphics.BitmapFactory").decodeFile(path)
+        if bmp is None:
+            return
+        share_dp(bmp)
+        st.d["dp_shared"] = av
+        st.save()
+    except Exception:
+        traceback.print_exc()
+
+
+def pic_url(uid, pv):
+    """Web address of someone's shared DP ('' when they have none)."""
+    try:
+        if not pv:
+            return ""
+        base = (store().admin.get("server") or "").rstrip("/")
+        return "%s/vc/pic/%s.jpg?v=%s" % (base, uid, pv) if base else ""
+    except Exception:
+        return ""
+
+
 def avatar_widget(size, s=None, frame=True, wings=True):
     """Round picture with the user's frame and (high SVIP) wings."""
     s = s or store()
@@ -216,6 +267,8 @@ def pick_from_gallery(done, wall=False):
             out = FileOutputStream(path)
             sm.compress(CompressFormat.JPEG, 90, out)
             out.close()
+            if not wall:
+                share_dp(sm)
             Clock.schedule_once(lambda dt: done(path), 0)
         except Exception:
             err = traceback.format_exc()

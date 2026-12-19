@@ -214,6 +214,11 @@ class Store:
             return None
         if r and isinstance(r.get("settings"), dict):
             self.admin.update(r["settings"])
+        try:
+            import social
+            social.ensure_dp_shared()
+        except Exception:
+            pass
         if r and "role" in r and r.get("role", "") != self.d.get("role", ""):
             self.d["role"] = r.get("role", "")
             self.save()

@@ -46,6 +46,22 @@ if (p === "/admin" || p === "") return adminPage();
 let body = {};
 if (req.method === "POST") { try { body = await req.json(); } catch (e) { body = {}; } }
 if (p === "/vc/settings") return json(await getSettings(env));
+// small profile picture (DP) so everyone sees it on seats, chat and cards
+if (p === "/vc/pic/save") {
+const uid = String(body.uid || "").slice(0, 20), b64 = String(body.b64 || "");
+if (!uid || b64.length < 100 || b64.length > 120000) return json({ ok: false });
+await env.VC_KV.put("pic:" + uid, b64);
+const u = await env.VC_KV.get("user:" + uid, "json");
+if (u) { u.pv = Date.now(); await env.VC_KV.put("user:" + uid, JSON.stringify(u)); }
+return json({ ok: true, pv: u ? u.pv : 0 });
+}
+if (p.startsWith("/vc/pic/")) {
+const uid = p.slice(8).replace(/\.jpg$/, "").slice(0, 20);
+const b64 = await env.VC_KV.get("pic:" + uid);
+if (!b64) return new Response("", { status: 404 });
+const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+return new Response(bin, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" } });
+}
 if (p === "/vc/ping") {
 const uid = String(body.uid || "").slice(0, 20);
 if (!uid) return json({ error: "no uid" }, 400);
@@ -129,7 +145,7 @@ await env.VC_KV.put("user:" + uid, JSON.stringify(u));
 }
 return json({
 found: true, uid, name: u.name || "", svip: u.svip || 0, bio: u.bio || "", role: u.role || "",
-vip: u.vip || 0, wl: u.wl || 0, cl: u.cl || 0, fam: u.fam || "", pretty: u.pretty || 0,
+vip: u.vip || 0, wl: u.wl || 0, cl: u.cl || 0, fam: u.fam || "", pretty: u.pretty || 0, pv: u.pv || 0,
 gender: u.gender || "", country: u.country || "", level: u.level || 0,
 followers: fol.keys.length, following: fing.keys.length, visitors: u.visitors || 0,
 online: Date.now() - (u.last || 0) < 60000,
@@ -203,7 +219,7 @@ if (p === "/vc/names") {
 const out = {};
 for (const id of (body.uids || []).slice(0, 40)) {
 const u = await env.VC_KV.get("user:" + String(id), "json");
-out[id] = u && u.hidden ? { name: "", svip: 0, role: "", hidden: 1 } : u ? { name: u.name || "", svip: u.svip || 0, role: u.role || "", vip: u.vip || 0, wl: u.wl || 0, cl: u.cl || 0, fam: u.fam || "", pretty: u.pretty || 0 } : { name: "", svip: 0, role: "" };
+out[id] = u && u.hidden ? { name: "", svip: 0, role: "", hidden: 1 } : u ? { name: u.name || "", svip: u.svip || 0, role: u.role || "", vip: u.vip || 0, wl: u.wl || 0, cl: u.cl || 0, fam: u.fam || "", pretty: u.pretty || 0, pv: u.pv || 0 } : { name: "", svip: 0, role: "" };
 }
 return json(out);
 }

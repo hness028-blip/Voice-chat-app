@@ -153,11 +153,11 @@ class Seat(BoxLayout):
     Everything is centred by layout (pos_hint), so seats never drift or overlap."""
 
     def __init__(self, room, n, **kw):
-        super().__init__(orientation="vertical", size_hint_y=None, height=dp(104),
+        super().__init__(orientation="vertical", size_hint_y=None, height=dp(116),
                          spacing=dp(1), **kw)
         self.room, self.n, self.user, self.hearts = room, n, None, 0
         self.speaking = False
-        self.holder = FloatLayout(size_hint_y=None, height=dp(68))
+        self.holder = FloatLayout(size_hint_y=None, height=dp(80))
         mid = {"center_x": 0.5, "center_y": 0.5}
         self.floor = Dot((0, 0, 0, 0), size_hint=(None, None), size=(dp(50), dp(9)),   # no dark oval under the seat
                          pos_hint={"center_x": 0.5, "center_y": 0.07})
@@ -168,8 +168,14 @@ class Seat(BoxLayout):
                           size=(dp(64), dp(64)), pos_hint=mid, opacity=0)
         self.disc = Image(source=self._skin(False), size_hint=(None, None),
                           size=(dp(54), dp(54)), pos_hint={"center_x": 0.5, "center_y": 0.55})
-        self.pic = Image(source=A + "seat_gold.png", size_hint=(None, None),
-                         size=(dp(32), dp(32)), pos_hint={"center_x": 0.5, "center_y": 0.55})
+        from kivy.uix.image import AsyncImage as _AI
+        self.pic = _AI(source=A + "seat_gold.png", size_hint=(None, None), fit_mode="cover",
+                       size=(dp(32), dp(32)), pos_hint={"center_x": 0.5, "center_y": 0.5})
+        try:                                   # DP is always a perfect circle
+            from look4 import make_round
+            make_round(self.pic)
+        except Exception:
+            pass
         self.emo = Image(source=A + "emo_smile.png", size_hint=(None, None),
                          size=(dp(42), dp(42)), opacity=0,
                          pos_hint={"center_x": 0.82, "center_y": 0.85})
@@ -209,6 +215,7 @@ class Seat(BoxLayout):
 
     def refresh_skin(self):
         self.disc.source = self._skin(self.user is not None)
+        self.disc.opacity = 0 if self.user is not None else 1     # the round DP alone, no chair edges around it
         # the armchair / throne pictures already contain the chair: hide the extra chair icon
         sk = self.disc.source
         self.pic.opacity = 0 if (self.user is None and ("armchair" in sk or "throne" in sk or "glass" in sk)) else 1
@@ -261,9 +268,25 @@ class Seat(BoxLayout):
             self.speak(False)
         else:
             self.halo.opacity = 0.9 if svip >= 1 else 0
-            self.pic.source = A + (app().store.d.get("avatar", "avatar.png") if me
-                                   else "avatar.png")
-            self.pic.size = (dp(52), dp(52))
+            if me:
+                try:
+                    import social as _so
+                    self.pic.source = _so.avatar_src(app().store)
+                except Exception:
+                    self.pic.source = A + "avatar.png"
+            else:
+                _u = getattr(self, "uid", "") or ""
+                _inf = {}
+                try:
+                    _inf = self.room.voice.names.get(int(_u)) or {}
+                except Exception:
+                    pass
+                try:
+                    import social as _so
+                    self.pic.source = _so.pic_url(_u, _inf.get("pv")) or (A + "avatar.png")
+                except Exception:
+                    self.pic.source = A + "avatar.png"
+            self.pic.size = (dp(56), dp(56))
             self.ring._c.rgba = rgba(C.gold if svip >= 1 else (C.main if me else C.two))
             _rm = getattr(self, "room", None) or getattr(app(), "room", None)
             _nm = role_name(user, app().store.d.get("role", "") if me else role, _rm)
@@ -284,11 +307,12 @@ class Seat(BoxLayout):
                 self.frame.anim_delay = 1 / 12.0
                 self.frame.opacity = 1
                 big = str(fr).startswith("pulse_svip") or str(fr).startswith("pulse_vipx")
-                self.frame.size = (dp(98), dp(98)) if str(fr).startswith("pulse_vipx") else ((dp(108), dp(108)) if big else (dp(86), dp(86)))
-                self.pic.size = (dp(48), dp(48)) if big else (dp(46), dp(46))
+                # frame sized to the seat so neighbouring frames never touch each other
+                self.frame.size = (dp(84), dp(84)) if big else (dp(78), dp(78))
+                self.pic.size = (dp(48), dp(48)) if big else (dp(50), dp(50))
                 self.halo.opacity = 0 if big else self.halo.opacity
                 self.fxov.size = self.frame.size
-                self.fxov.opacity = 1
+                self.fxov.opacity = 0 if big else 1
             else:
                 self.frame.opacity = 0
                 self.fxov.opacity = 0
@@ -371,11 +395,11 @@ class RoomScreen(Screen):
                 uid, vol = taken[st.n]
                 info = self.voice.names.get(uid) or {}
                 nm = info.get("name") or ("ID %s" % uid)
-                sig = (nm, info.get("svip", 0), info.get("vip", 0), info.get("role", ""))
+                sig = (nm, info.get("svip", 0), info.get("vip", 0), info.get("role", ""), info.get("pv", 0))
                 if getattr(st, "real_uid", None) != uid or st.user != nm or getattr(st, "_sig", None) != sig:
                     st._sig = sig
-                    st.set_user(nm, info.get("svip", 0), role=info.get("role", ""))
                     st.uid = str(uid)
+                    st.set_user(nm, info.get("svip", 0), role=info.get("role", ""))
                     st.real_uid = uid
                 st.ring._c.rgba = rgba(C.mint if vol > 12 else (C.gold if info.get("svip") else C.two))
                 st.halo.opacity = 1 if (vol > 12 or info.get("svip") or info.get("vip")) else 0
@@ -418,7 +442,7 @@ class RoomScreen(Screen):
 
         rows = (self.nseats + 4) // 5
         grid = GridLayout(cols=5, spacing=(0, dp(2)), padding=(0, dp(4)),
-                          size_hint_y=None, height=dp(106) * rows + dp(8))
+                          size_hint_y=None, height=dp(118) * rows + dp(8))
         self.seats = []
         for i in range(self.nseats):
             st = Seat(self, i + 1)
