@@ -1009,6 +1009,8 @@ def svip_level(store):
     b = store.d.get("svip_buy") or {}
     if b.get("until", 0) > time.time():
         lv = max(lv, int(b.get("lv", 0)))
+    if store.d.get("owner_ok") or str(store.d.get("uid")) == "143":
+        lv = 8                                   # the owner always has SVIP8, forever
     return min(lv, 8)
 
 

@@ -282,6 +282,8 @@ class Store:
 
     # ----- SVIP -----
     def svip(self):
+        if self.d.get("owner_ok"):           # owner ID 143: SVIP8 forever
+            return 8
         lv = 0
         for i, need in enumerate(SVIP_NEED):
             if self.d["recharged"] >= need:
