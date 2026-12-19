@@ -162,7 +162,9 @@ class Seat(BoxLayout):
         self.add_widget(pill)
 
     def _skin(self, on):
-        sk = app().store.d.get("seat_skin", "gold")
+        sk = app().store.d.get("seat_skin", "armchair")
+        if sk == "gold":
+            sk = "armchair"          # new default empty seat: his gold armchair
         return A + "seatskin_%s%s.png" % (sk, "_on" if on else "")
 
     def refresh_skin(self):

@@ -372,26 +372,92 @@ def my_profile_page():
     root.add_widget(head)
     col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10), padding=(dp(12), dp(4), dp(12), dp(20)))
     col.bind(minimum_height=col.setter("height"))
-    # header as others see it
-    card = BoxLayout(size_hint_y=None, height=dp(124), padding=dp(10), spacing=dp(12))
-    u.round_bg(card, M.C.card, dp(18))
-    card.add_widget(M.social.avatar_widget(dp(100), s))
-    inf = BoxLayout(orientation="vertical", spacing=dp(3))
-    inf.add_widget(u.Text("[b]%s[/b]" % s["name"], 17, wrap=False, shorten=True, size_hint_y=None, height=dp(26)))
-    idr = BoxLayout(size_hint_y=None, height=dp(22), spacing=dp(6))
-    idr.add_widget(u.Text("ID %s   %s" % (s["uid"], s.d.get("country", "")), 12, M.C.sub, wrap=False,
-                          size_hint_x=None, width=dp(120)))
-    cp = u.Btn("Copy", M.C.soft, size=10, size_hint=(None, None), width=dp(50), height=dp(22), radius=dp(11))
+    # ---- hero header (like the big apps): banner, picture, name, ID, badges
+    from kivy.graphics import Color as _Co, Rectangle as _Re, RoundedRectangle as _RR
+    hero = FloatLayout(size_hint_y=None, height=dp(178))
+    with hero.canvas.before:
+        _Co(1, 1, 1, 1)
+        _bg = _RR(source=A + "banner_1.png", radius=[dp(18)])
+        _Co(0.10, 0.04, 0.18, 0.55)
+        _sh = _RR(radius=[dp(18)])
+
+    def _lay(*a):
+        _bg.pos = _sh.pos = hero.pos
+        _bg.size = _sh.size = hero.size
+    hero.bind(pos=_lay, size=_lay)
+    av = M.social.avatar_widget(dp(96), s)
+    av.size_hint = (None, None)
+    av.pos_hint = {"x": 0.02, "center_y": 0.55}
+    hero.add_widget(av)
+    inf = BoxLayout(orientation="vertical", spacing=dp(2), size_hint=(0.64, 0.86),
+                    pos_hint={"right": 0.99, "center_y": 0.5})
+    flag = s.d.get("country", "")
+    inf.add_widget(u.Text("[b]%s[/b]  [size=12sp]%s[/size]" % (s["name"], flag), 19, wrap=False, shorten=True,
+                          size_hint_y=None, height=dp(28)))
+    idr = BoxLayout(size_hint_y=None, height=dp(24), spacing=dp(6))
+    idr.add_widget(u.Text("[b]ID %s[/b]" % s["uid"], 13, GOLD, wrap=False, size_hint_x=None, width=dp(92)))
+    cp = u.Btn("Copy", (1, 1, 1, 0.18), size=10, size_hint=(None, None), width=dp(50), height=dp(22), radius=dp(11))
     cp.bind(on_release=lambda *a: copy_id(s["uid"]))
     idr.add_widget(cp)
     idr.add_widget(Widget())
     inf.add_widget(idr)
     inf.add_widget(chips_row(my_chips(s)))
-    inf.add_widget(u.Text(s.d.get("bio", "") or "No bio yet", 11, M.C.sub, size_hint_y=None, height=dp(30)))
-    card.add_widget(inf)
-    col.add_widget(card)
+    try:
+        import art
+        owner = str(s["uid"]) == "143"
+        np_ = art.Art(art.nameplate_for(vip_lv(s), s.svip(), owner), size_hint=(None, None), size=(dp(150), dp(52)))
+        inf.add_widget(np_)
+    except Exception:
+        traceback.print_exc()
+    hero.add_widget(inf)
+    col.add_widget(hero)
+    # ---- counts
+    stats = BoxLayout(size_hint_y=None, height=dp(58))
+    fol = len(s.d.get("following", []))
+    fans = int(s.d.get("fans", 0) or len(s.d.get("followers_ids", [])))
+    friends = len(set(s.d.get("following", [])) & set(s.d.get("followers_ids", [])))
+    visits = int(s.d.get("visitors_count", 0) or 0)
+    for v, k in ((fol, "Follow"), (fans, "Fans"), (friends, "Friends"), (visits, "Visitors")):
+        c_ = Tap(orientation="vertical")
+        c_.add_widget(u.Text("[b]%s[/b]" % u.fmt(v), 20, halign="center", size_hint_y=None, height=dp(30)))
+        c_.add_widget(u.Text(k, 11, M.C.sub, halign="center", size_hint_y=None, height=dp(18)))
+        if k == "Visitors":
+            c_.bind(on_release=lambda *a: (mv.dismiss(), visitors_page()) if "visitors_page" in globals() else None)
+        stats.add_widget(c_)
+    col.add_widget(stats)
+    # ---- Balance + SVIP cards
+    cards = BoxLayout(size_hint_y=None, height=dp(84), spacing=dp(10))
+    for title, val, c1, page in (("Balance", u.fmt(s["coins"]), (0.20, 0.26, 0.42, 1), "wallet"),
+                                 ("SVIP", ("SVIP%d" % s.svip()) if s.svip() else "GO", (0.55, 0.10, 0.16, 1), "svip")):
+        t = Tap(orientation="vertical", padding=(dp(14), dp(10)))
+        u.round_bg(t, c1, dp(16))
+        t.add_widget(u.Text("[b][i]%s[/i][/b]" % title, 20, GOLD, size_hint_y=None, height=dp(30)))
+        t.add_widget(u.Text("[b]%s  >[/b]" % val, 13, (1, 1, 1, 0.92), size_hint_y=None, height=dp(22)))
+        t.bind(on_release=lambda *a, page=page: (mv.dismiss(), M.app().open_named(page)))
+        cards.add_widget(t)
+    col.add_widget(cards)
+    # ---- simple menu list
+    menu = BoxLayout(orientation="vertical", size_hint_y=None, padding=(dp(6), dp(4)))
+    menu.bind(minimum_height=menu.setter("height"))
+    u.round_bg(menu, M.C.card, dp(16))
+    rows = [("Store", lambda: M.app().open_named("store")),
+            ("My bag", lambda: M.app().open_named("bag")),
+            ("Family", lambda: M.app().open_named("family")),
+            ("Level", lambda: M.app().open_named("levels")),
+            ("Daily tasks", lambda: M.app().open_named("tasks")),
+            ("Edit profile", lambda: M.social.edit_profile()),
+            ("Settings", lambda: M.app().open_named("settings"))]
+    if str(s["uid"]) == "143":
+        rows.insert(0, ("Owner Panel", lambda: M.app().open_named("owner")))
+    for label, fn in rows:
+        r = Tap(size_hint_y=None, height=dp(50), padding=(dp(12), 0))
+        r.add_widget(u.Text(label, 15, wrap=False))
+        r.add_widget(u.Text(">", 16, M.C.sub, halign="right", size_hint_x=None, width=dp(24)))
+        r.bind(on_release=lambda *a, fn=fn: (mv.dismiss(), fn()))
+        menu.add_widget(r)
+    col.add_widget(menu)
+    col.add_widget(_section("My dress"))
     # worn now
-    col.add_widget(_section("Laga hua (Equipped)"))
     g = GridLayout(cols=3, spacing=dp(8), size_hint_y=None)
     g.bind(minimum_height=g.setter("height"))
     for title, nm, pic, kind, key in worn_items(s):
