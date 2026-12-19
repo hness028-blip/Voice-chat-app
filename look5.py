@@ -772,8 +772,16 @@ class MeTab(BoxLayout):
         # light lavender page (like AYOME, a little different colour than Second's warm orange) - never dark
         from kivy.graphics import Rectangle
         with self.canvas.before:
-            self._bgr = Rectangle(source=A + "me_bg_warm.png", pos=self.pos, size=self.size)   # AYOME warm
-        self.bind(pos=lambda *x: setattr(self._bgr, "pos", self.pos), size=lambda *x: setattr(self._bgr, "size", self.size))
+            self._bgr = Rectangle(source=A + "me_bg_couple.jpg", pos=self.pos, size=self.size)   # soft couple at sunset
+            from kivy.graphics import Color as _Cw
+            _Cw(1, 1, 1, 0.38)                                 # light wash so it stays soft and the text reads well
+            self._bgw = Rectangle(pos=self.pos, size=self.size)
+            _Cw(1, 1, 1, 1)
+
+        def _lay(*x):
+            self._bgr.pos = self._bgw.pos = self.pos
+            self._bgr.size = self._bgw.size = self.size
+        self.bind(pos=_lay, size=_lay)
         col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10),
                         padding=(dp(12), dp(6), dp(12), dp(90)))
         col.bind(minimum_height=col.setter("height"))
