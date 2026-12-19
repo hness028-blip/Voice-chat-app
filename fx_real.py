@@ -208,17 +208,39 @@ def _band(room):
     return fx3d.band(room)
 
 
-def play(room, name, wide=True, loops=1, label=None):
-    """Big effect in the room's middle band (between seats and chat)."""
+# effects made from videos on a black background: drawn with "screen" blending so the
+# black disappears and only the lion / hearts / chest show (no dark box)
+DARK_BG = ("lion_real", "lion_ice", "fx_hearts", "fx_chest", "fx_lion", "fx_lion_ice", "gift_fx_hearts", "gift_fx_chest", "gift_fx_lion", "gift_fx_lion_ice")
+
+
+def _screen_blend(layer):
+    try:
+        from kivy.graphics import Callback
+        from kivy.graphics.opengl import (glBlendFunc, GL_ONE, GL_ONE_MINUS_SRC_COLOR,
+                                          GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        with layer.canvas.before:
+            Callback(lambda *_: glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR))
+        with layer.canvas.after:
+            Callback(lambda *_: glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA))
+    except Exception:
+        traceback.print_exc()
+
+
+def play(room, name, wide=True, loops=1, label=None, big=False):
+    """Effect in the room. Entries play in the band between seats and chat;
+    gifts (big=True) play large across the middle of the whole screen."""
     try:
         fx = room.fx
         W = fx.width or Window.width
         cy, top, bot, bh = _band(room)
+        if big:
+            H = Window.height
+            cy, bh = H * 0.5, H * 0.62
         frames, info = sheet(name)
         ratio = info["h"] / float(info["w"])
         if SVGA_OF.get(name) in ("car_real", "yacht_real", "lion_real", "lion_ice", "yacht_rose") or (SVGA_OF.get(name) or "").startswith("party_"):
             ratio = 270 / 480.0
-        w = W * (1.0 if wide else 0.75)
+        w = W * (1.25 if big else (1.0 if wide else 0.75))
         h = w * ratio
         if h > bh * 1.15:
             h = bh * 1.15
@@ -243,6 +265,8 @@ def play(room, name, wide=True, loops=1, label=None):
             p = FxPlayer(name, loops=loops, on_end=done, size_hint=(None, None), size=(w, h),
                          pos_hint={"center_x": 0.5, "top": 1})
         layer.add_widget(p)
+        if SVGA_OF.get(name) in DARK_BG or name in DARK_BG:
+            _screen_blend(layer)
         if label:
             from ui import Text
             t = Text(label, 14, (1, 0.95, 0.8), halign="center", size_hint=(None, None),
@@ -280,9 +304,15 @@ def install(main):
         old_tabs = look2.gift_tabs
 
         def gift_tabs():
-            t = old_tabs()
-            lux = [("Effect", g) for g in NEW_GIFTS]
-            return [t[0], ("Luxury", lux)] + t[1:]
+            # only gifts with a real moving animation - the old still / spinning pictures are gone
+            by = {g[0]: g for g in NEW_GIFTS}
+            pick = lambda keys: [("Effect", by[k]) for k in keys if k in by]
+            party = sorted([g for g in NEW_GIFTS if g[0].startswith("rx_party_")], key=lambda g: g[2])
+            return [("Popular", [("Effect", g) for g in party]),
+                    ("Lucky", pick(["rx_party_clover", "rx_party_lamp", "rx_party_giftbox", "rx_chest"])),
+                    ("Couple", pick(["rx_hearts", "rx_party_moon", "rx_party_bouquet", "rx_party_soundwave"])),
+                    ("RelationShip", pick(["rx_car", "rx_rubycar", "rx_chariot"])),
+                    ("Luxury", pick(["rx_lion", "rx_icelion", "rx_crown", "rx_rubycrown", "rx_chariot"]))]
         look2.gift_tabs = gift_tabs
     except Exception:
         traceback.print_exc()
@@ -295,7 +325,7 @@ def install(main):
         def play_gift(self, pic, n, price, won):
             if pic in by_pic:
                 # only the real moving effect - no second spinning picture behind it
-                play(self, by_pic[pic], wide=True)
+                play(self, by_pic[pic], wide=True, big=True)
                 return None
             return old_play(self, pic, n, price, won)
         R.play_gift = play_gift
