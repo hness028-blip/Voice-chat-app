@@ -128,7 +128,7 @@ class Seat(BoxLayout):
         self.speaking = False
         self.holder = FloatLayout(size_hint_y=None, height=dp(68))
         mid = {"center_x": 0.5, "center_y": 0.5}
-        self.floor = Dot((0, 0, 0, 0.38), size_hint=(None, None), size=(dp(50), dp(9)),
+        self.floor = Dot((0, 0, 0, 0), size_hint=(None, None), size=(dp(50), dp(9)),   # no dark oval under the seat
                          pos_hint={"center_x": 0.5, "center_y": 0.07})
         self.ring = Dot(C.soft, size_hint=(None, None), size=(dp(76), dp(76)), pos_hint=mid)
         self.ring._c = _GlowProxy(self, self.ring._c)
@@ -166,17 +166,19 @@ class Seat(BoxLayout):
 
     def _skin(self, on):
         sk = app().store.d.get("seat_skin", "armchair")
-        if sk in ("gold", "glassmic"):
-            sk = "armchair"          # default empty seat: the gold armchair, same look/size as the NO.1 throne
+        if sk in ("gold", "glassmic", "armchair") and not on:
+            sk = "glass"             # default empty seat: shiny glass mic ball (the old round gold chair looked fake)
         if not on and getattr(self, "n", 0) == 1:
             sk = "throne"            # seat NO.1 = the host's royal throne
+        if sk == "glass" and on:
+            sk = "armchair"
         return A + "seatskin_%s%s.png" % (sk, "_on" if on else "")
 
     def refresh_skin(self):
         self.disc.source = self._skin(self.user is not None)
         # the armchair / throne pictures already contain the chair: hide the extra chair icon
         sk = self.disc.source
-        self.pic.opacity = 0 if (self.user is None and ("armchair" in sk or "throne" in sk)) else 1
+        self.pic.opacity = 0 if (self.user is None and ("armchair" in sk or "throne" in sk or "glass" in sk)) else 1
 
     def _place(self, *a):          # kept for older callers; layout does the centring now
         pass

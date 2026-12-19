@@ -16,9 +16,14 @@ from kivy.uix.textinput import TextInput
 
 M = None            # main module, set by main.py
 
-WALLPAPERS = ["bg_sketch5.jpg", "bg_sketch4.jpg", "bg_sketch1.jpg", "bg_sketch2.jpg", "bg_sketch3.jpg", "bg_desert.jpg", "bg_underwater.jpg", "bg_galaxy2.jpg", "bg_lantern.jpg", "bg_scroll.jpg", "bg_parchment.jpg", "bg_silk.jpg", "bg_bluetex.jpg", "bg_goldglass.jpg", "bg_smoke.jpg", "room_moon2.jpg", "bg_stage.jpg", "bg_space.jpg", "room_moon.jpg", "bg_sunset.jpg", "bg_aurora.jpg", "bg_galaxy.jpg", "bg_city.jpg",
-              "bg_forest.jpg", "room_bg.jpg", "bg_palace.jpg", "bg_jungle.jpg", "bg_dragon.jpg",
-              "bg_stadium.jpg"]
+WALLPAPERS = ["bg_desert.jpg", "bg_underwater.jpg", "bg_galaxy2.jpg", "room_moon2.jpg", "bg_stage.jpg", "bg_vibe_stage.jpg",
+              "bg_dragon.jpg", "bg_stadium.jpg", "bg_lantern.jpg", "bg_scroll.jpg", "bg_silk.jpg", "bg_goldglass.jpg",
+              "bg_smoke.jpg", "bg_parchment.jpg", "bg_sketch5.jpg", "bg_sketch4.jpg", "bg_sketch1.jpg", "bg_sketch2.jpg",
+              "bg_sketch3.jpg"]
+# plain / flat pictures that looked fake: rooms using one of them move to the default
+OLD_PLAIN = {"room_moon.jpg", "bg_sunset.jpg", "bg_aurora.jpg", "bg_galaxy.jpg", "bg_city.jpg", "bg_forest.jpg",
+             "room_bg.jpg", "bg_palace.jpg", "bg_jungle.jpg", "bg_bluetex.jpg", "bg_space.jpg"}
+DEFAULT_WALL = "bg_desert.jpg"     # night palace with lights
 
 
 class IconBtn(ButtonBehavior, Image):
@@ -446,11 +451,13 @@ def next_wallpaper(room):
 
 def apply_wallpaper(room):
     st = M.app().store
-    wp = st.d.get("wallpaper", "bg_palace.jpg")   # dark gold room by default
+    wp = st.d.get("wallpaper", DEFAULT_WALL)
+    if wp in OLD_PLAIN:
+        wp = DEFAULT_WALL
     if wp.startswith("/"):                         # own picture: paid days over -> back to default
         import time as _t
         if st.d.get("wall_until", 0) < _t.time():
-            wp = "bg_palace.jpg"
+            wp = DEFAULT_WALL
             st.d["wallpaper"] = wp
             st.save()
     try:
@@ -646,7 +653,9 @@ def open_inbox(room, to_uid=""):
             if not r:
                 lst.add_widget(M.Text("No new messages.", 12, M.C.sub, size_hint_y=None,
                                       height=dp(24)))
-            for m_ in r:
+            for m_ in (r if isinstance(r, list) else []):
+                if not isinstance(m_, dict):
+                    continue
                 lst.add_widget(M.Text("[b]%s[/b] (ID %s): %s" % (m_.get("from_name") or "?",
                                                                 m_.get("from"), m_.get("text")),
                                       13, size_hint_y=None))
