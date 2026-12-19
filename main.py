@@ -2323,6 +2323,13 @@ except Exception:
     print(_tb7.format_exc())
 
 try:
+    import login  # noqa: E402  (Google / phone login, same ID on every phone)
+    login.install(sys.modules[__name__])
+except Exception:
+    import traceback as _tb10
+    print(_tb10.format_exc())
+
+try:
     import room_rewards  # noqa: E402  (spinning coin -> Room Rewards)
     room_rewards.install(sys.modules[__name__])
 except Exception:

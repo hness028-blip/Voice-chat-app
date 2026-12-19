@@ -899,6 +899,7 @@ class MeTab(BoxLayout):
                 ("family", "Family", lambda: a.open_named("family")),
                 ("badge_crown", "Level", lambda: a.open_named("levels")),
                 ("ic_msg", "Feedback & Help", lambda: feedback()),
+                ("ic_invite", "Login / link account", lambda: __import__("login").login_sheet(force=True)),
                 ("ic_edit", "Settings", lambda: a.open_named("settings")),
                 ("rw_chest", "Bag", lambda: a.open_named("bag")),
                 ("rw_chest", "Rewards (buying + room)", lambda: __import__("room_rewards").open_buy_page()),
