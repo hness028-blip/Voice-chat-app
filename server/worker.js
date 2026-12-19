@@ -62,6 +62,7 @@ if (owner !== uid) { nm = "Guest" + uid.slice(-4); denied = true; }
 }
 u.name = nm;
 u.svip = body.svip || 0;
+u.hidden = body.hidden ? 1 : 0;
 u.last = Date.now();
 u.grant = 0;
 u.take = 0;
@@ -196,7 +197,7 @@ if (p === "/vc/names") {
 const out = {};
 for (const id of (body.uids || []).slice(0, 40)) {
 const u = await env.VC_KV.get("user:" + String(id), "json");
-out[id] = u ? { name: u.name || "", svip: u.svip || 0, role: u.role || "" } : { name: "", svip: 0, role: "" };
+out[id] = u && u.hidden ? { name: "Mystery", svip: 0, role: "" } : u ? { name: u.name || "", svip: u.svip || 0, role: u.role || "" } : { name: "", svip: 0, role: "" };
 }
 return json(out);
 }

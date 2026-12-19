@@ -26,6 +26,7 @@ VW = ["love", "kiss", "cool", "tongue", "lol", "star", "cry", "angry", "shh", "t
       "pinkheart", "broken", "thumb", "peace", "rock", "point", "ok", "hearthands", "hand", "clap"]
 # VIBE WORLD's own glossy emoji set (drawn for this app, different from Second's)
 # 1,000 Rs = 50,000 coins, so 4,999 coins is about 100 Rs, paid once
+GLOW = ["heart", "star", "crown", "mic", "fire", "lips", "laugh", "diamond", "music"]
 PAID_STICKERS = [("bear_arab", "emo_bear_arab", 4999, "Cool Bear")]
 VX = ["laugh", "love", "wink", "kiss", "cool", "wow", "shy", "party", "fire", "cry", "angry", "sleepy"]
 FLY = [("fly_kiss", "Flying kiss", "emo_vw_kiss", "emo_vw_heart"),
@@ -112,11 +113,11 @@ def open_emojis(room):
         return
     mv, box = look2.panel(0.46)                       # half-screen sheet like the big apps
     from ui import round_bg
-    tab = ["face"]
+    tab = ["glow"]
     allmic = [bool(getattr(room, "emo_all_mic", False))]
     head = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
     tabs = {}
-    for key, pic in (("face", "emo_vx_laugh"), ("heart", "emo_vw_heart"), ("bear", "emo_bear_arab")):
+    for key, pic in (("glow", "emo_gl_crown"), ("face", "emo_vx_laugh"), ("heart", "emo_vw_heart"), ("bear", "emo_bear_arab")):
         t = look2.Tap(size_hint_x=None, width=dp(52), padding=dp(4))
         t.add_widget(Image(source=A + pic + ".png"))
         t.bind(on_release=lambda *a, key=key: (tab.__setitem__(0, key), fill()))
@@ -165,6 +166,10 @@ def open_emojis(room):
             t.canvas.before.clear()
             if k == tab[0]:
                 round_bg(t, (1, 1, 1, 0.16), dp(12))
+        if tab[0] == "glow":                            # his moving glossy emojis
+            for e in GLOW:
+                cell("emo_gl_" + e, lambda e=e: send("emo_gl_" + e))
+            return
         if tab[0] == "heart":
             for key, label, a_pic, b_pic in FLY:
                 cell(a_pic, lambda a_pic=a_pic, b_pic=b_pic: fly(room, room.my_seat, a_pic, b_pic), label)

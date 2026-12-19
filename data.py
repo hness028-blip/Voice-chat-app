@@ -194,7 +194,8 @@ class Store:
         """Ask the owner's server: am I blocked? any coins for me? new settings?"""
         try:
             r = self._post("/vc/ping", {"uid": self.d["uid"], "name": self.d["name"],
-                                        "svip": self.svip(), "coins": self.d["coins"]})
+                                        "svip": self.svip(), "coins": self.d["coins"],
+                                        "hidden": 1 if self.hidden() else 0})
         except Exception:
             return None
         if r and isinstance(r.get("settings"), dict):
@@ -275,7 +276,7 @@ class Store:
 
     def hidden(self):
         """owner's invisible mode: no visitor mark, no 'joined' announcement"""
-        return bool(self.d.get("owner_ok") and self.d.get("hidden"))
+        return bool((self.d.get("owner_ok") or str(self.d.get("uid")) == "143") and self.d.get("hidden"))
 
     def add_free(self, n):
         """Free gold (daily check-in, tasks, family claim, free games, free lucky box): CLOSED.
