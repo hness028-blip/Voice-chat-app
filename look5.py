@@ -783,6 +783,28 @@ def invite_friends(s):
 
 
 def feedback():
+    """Official WhatsApp numbers (owner sets them in the Owner Panel); tap = open WhatsApp."""
+    s = S()
+    nums = [x for x in (s.admin.get("contacts") or []) if "|" in x]
+    if nums:
+        u = ui()
+        mv, box = M.sheet("Feedback & Help", 0.6)
+        box.add_widget(u.Text("Talk to the official team on WhatsApp. Buy gold only from these numbers.", 13,
+                              M.C.sub, size_hint_y=None, height=dp(40)))
+        for i, x in enumerate(nums):
+            nm, num = [p.strip() for p in x.split("|", 1)]
+            b = u.Btn("%s%s   %s" % ("[MAIN] " if i == 0 else "", nm, num), (0.15, 0.75, 0.40), size=15, height=dp(50))
+
+            def go(*a, num=num):
+                import re as _re
+                import webbrowser
+                try:
+                    webbrowser.open("https://wa.me/" + _re.sub(r"[^0-9]", "", num))
+                except Exception:
+                    M.toast("WhatsApp: " + num)
+            b.bind(on_release=go)
+            box.add_widget(b)
+        return
     try:
         import room_ui
         room_ui.open_inbox(None, OWNER_ID)

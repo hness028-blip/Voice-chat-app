@@ -410,6 +410,7 @@ if (body.app_off !== undefined) s.app_off = !!body.app_off;
 if (body.notice !== undefined) s.notice = String(body.notice).slice(0, 300);
 if (Array.isArray(body.games_off)) s.games_off = body.games_off.map(String).slice(0, 100);
 if (Array.isArray(body.gifts_off)) s.gifts_off = body.gifts_off.map(String).slice(0, 300);
+if (Array.isArray(body.contacts)) s.contacts = body.contacts.map(x => String(x).slice(0, 80)).slice(0, 30);
 await env.VC_KV.put("settings", JSON.stringify(s));
 }
 return json(await getSettings(env));

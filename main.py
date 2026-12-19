@@ -1495,6 +1495,20 @@ def build_owner(col):
     add_s.bind(on_release=add_sal)
     list_s.bind(on_release=lambda *a: _bg_call(lambda: s.admin_call("salary", {}), show_sal))
 
+    # ---- official WhatsApp numbers (first = main number), shown in Me > Feedback & Help ----
+    wc = Card(orientation="vertical", size_hint_y=None, height=dp(230), spacing=dp(6))
+    wc.add_widget(Text("[b]Official WhatsApp numbers[/b]  one per line:  Name | number   (first = main)", 13,
+                       size_hint_y=None, height=dp(40)))
+    wa_in = TextInput(text="\n".join(s.admin.get("contacts") or []), size_hint_y=None, height=dp(120),
+                      background_color=rgba(C.soft), foreground_color=rgba(C.text))
+    wc.add_widget(wa_in)
+    wsave = Btn("Save numbers", C.main, height=dp(44))
+    wsave.bind(on_release=lambda *a: _bg_call(
+        lambda: s.admin_call("settings", {"contacts": [x.strip() for x in wa_in.text.split("\n") if "|" in x]}),
+        lambda r, e: toast(e or "Numbers saved", C.red if e else C.mint)))
+    wc.add_widget(wsave)
+    col.add_widget(wc)
+
     # ---- games + gifts on / off for the whole app ----
     gc = Card(orientation="vertical", size_hint_y=None, spacing=dp(4))
     gc.add_widget(Text("[b]Games & gifts on/off[/b]  (tap to switch, then Save)", 14, size_hint_y=None, height=dp(24)))
