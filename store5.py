@@ -45,6 +45,8 @@ def name_plate(pic, name, h=None):
               outline_width=1, outline_color=(0, 0, 0, 1), size_hint=(0.48, 0.42), pos_hint={"x": 0.40, "center_y": 0.5})
     lb.bind(size=lambda w, *x: setattr(w, "font_size", max(dp(8), w.height * 0.62)))
     box.add_widget(lb)
+    box.add_widget(Image(source=A + "fx_sparkle.zip", anim_delay=1 / 15.0, fit_mode="fill",
+                         size_hint=(1, 1), pos_hint={"x": 0, "y": 0}))
     return box
 
 

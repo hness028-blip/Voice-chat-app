@@ -70,6 +70,16 @@ def vip_lv(s):
         return 0
 
 
+def fx_over(box, kind="fx_sparkle"):
+    """owner's moving sparkles / embers over a badge or plate (box must be a FloatLayout)"""
+    try:
+        box.add_widget(Image(source=A + kind + ".zip", anim_delay=1 / 15.0, fit_mode="fill",
+                             size_hint=(1, 1), pos_hint={"x": 0, "y": 0}))
+    except Exception:
+        pass
+    return box
+
+
 def family_badge(name, h=None):
     """Family badge: the owner's golden dragon badge with the family name on the plate."""
     h = h or dp(22)
@@ -81,7 +91,7 @@ def family_badge(name, h=None):
                    size_hint=(0.52, 0.6), pos_hint={"x": 0.40, "center_y": 0.5})
     lb.bind(size=lambda w_, *x: setattr(w_, "font_size", max(dp(8), w_.height * 0.62)))
     box.add_widget(lb)
-    return box
+    return fx_over(box, "fx_embers")
 
 
 def vip_badge(lv, h=None):

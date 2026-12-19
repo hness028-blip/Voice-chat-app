@@ -155,10 +155,12 @@ class Seat(BoxLayout):
                          pos_hint={"center_x": 0.82, "center_y": 0.85})
         self.frame = Image(source=A + "frame_silver.png", size_hint=(None, None),
                            size=(dp(86), dp(86)), opacity=0, pos_hint=mid)
+        self.fxov = Image(source=A + "fx_sparkle.zip", anim_delay=1 / 15.0, size_hint=(None, None),
+                          size=(dp(96), dp(96)), opacity=0, pos_hint=mid, fit_mode="fill")
         self.halo = SpinImage(source=A + "halo.png", size_hint=(None, None),
                               size=(dp(80), dp(80)), opacity=0, pos_hint=mid)
         for w in (self.floor, self.ring, self.halo, self.wave, self.disc, self.pic,
-                  self.frame, self.emo):
+                  self.frame, self.fxov, self.emo):
             self.holder.add_widget(w)
         self.add_widget(self.holder)
         self.name = Text(str(n), 11, C.white, halign="center", wrap=False,
@@ -234,6 +236,7 @@ class Seat(BoxLayout):
             self.ring._c.rgba = (1, 1, 1, 0)
             self.name.text = str(self.n)
             self.frame.opacity = 0
+            self.fxov.opacity = 0
             self.halo.opacity = 0
             self.speak(False)
         else:
@@ -262,8 +265,11 @@ class Seat(BoxLayout):
                 self.frame.size = (dp(98), dp(98)) if str(fr).startswith("pulse_vipx") else ((dp(108), dp(108)) if big else (dp(86), dp(86)))
                 self.pic.size = (dp(48), dp(48)) if big else (dp(46), dp(46))
                 self.halo.opacity = 0 if big else self.halo.opacity
+                self.fxov.size = self.frame.size
+                self.fxov.opacity = 1
             else:
                 self.frame.opacity = 0
+                self.fxov.opacity = 0
         self.refresh_skin()
 
     def add_hearts(self, n):
