@@ -5,6 +5,7 @@
 # SVIP and stats, Room Info sheet with room level, owner card and announcement,
 # and a WIN banner when someone wins big in a game).
 # main.py calls look2.install(main_module) once at start.
+import traceback
 from kivy.animation import Animation
 from kivy.clock import Clock
 from kivy.core.clipboard import Clipboard
@@ -445,6 +446,11 @@ def open_gifts(room, target=None):
             room.play_gif(gid)
         else:
             room.play_gift(pic, n, price, won)
+            try:                       # then the gift flies to the person, big -> small, a line for many
+                import giftfly
+                giftfly.fly(room, pic, to, n)
+            except Exception:
+                traceback.print_exc()
     send_b.bind(on_release=send)
     mv.open()
 
