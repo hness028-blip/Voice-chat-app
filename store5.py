@@ -137,14 +137,70 @@ def grid(cols=3):
     return g
 
 
-def item_tile(pic, name, price_txt, on_tap, badge=""):
+def item_tile(pic, name, price_txt, on_tap, badge="", play=None):
     t = Tile(A + pic + ".png", name, price_txt, img=dp(62), size=12, size_hint_y=None, height=dp(130))
     if badge:
         t.sub.text = badge
         t.sub.color = (0.3, 1, 0.6, 1)
     t.sub.color = t.sub.color if badge else (1, 0.72, 0.2, 1)
     t.bind(on_release=lambda *a: on_tap())
-    return t
+    if play is None:
+        return t
+    # play button on top: see the animation before buying
+    w = FloatLayout(size_hint_y=None, height=dp(130))
+    t.size_hint = (1, 1)
+    t.pos_hint = {"x": 0, "y": 0}
+    w.add_widget(t)
+    w.image = t.image
+    pb = Btn("[b]>[/b]", (1, 0.72, 0.15, 1), size=14, size_hint=(None, None), width=dp(30), height=dp(30),
+             radius=dp(15), pos_hint={"right": 0.98, "top": 0.98})
+    pb.color = (0.1, 0.05, 0, 1)
+    pb.bind(on_release=lambda *a: play())
+    w.add_widget(pb)
+    return w
+
+
+def play_preview(pic, kind, key=None):
+    """Car: its real moving entry (SVGA / sheet) on loop. Others: pop, turn and shine."""
+    try:
+        import fx_real
+        fx = fx_real.CAR_FX.get(key) if key else None
+        if kind == "car" and fx:
+            from kivy.uix.modalview import ModalView
+            mv = ModalView(size_hint=(1, 1), background="", background_color=(0, 0, 0, 0.75))
+            fl = FloatLayout()
+            W = Window.width
+            hold = FloatLayout(size_hint=(None, None), size=(W, W * 0.75), pos_hint={"center_x": 0.5, "center_y": 0.55})
+            fl.add_widget(hold)
+
+            def again(*a):
+                hold.clear_widgets()
+                if not mv.parent:
+                    return
+                name = fx_real.SVGA_OF.get(fx)
+                import svga_player
+                if name and svga_player.is_ready(name):
+                    p = svga_player.SvgaView(name, loops=1, on_end=lambda *_: Clock.schedule_once(again, 0.3),
+                                             size_hint=(1, 1), pos_hint={"x": 0, "y": 0})
+                else:
+                    p = fx_real.FxPlayer(fx, loops=1, on_end=lambda *_: Clock.schedule_once(again, 0.3),
+                                         size_hint=(1, 1), pos_hint={"x": 0, "y": 0})
+                hold.add_widget(p)
+            tip = Text("Tap anywhere to close", 12, (1, 1, 1, 0.6), halign="center", size_hint=(1, None),
+                       height=dp(24), pos_hint={"x": 0, "y": 0.08})
+            fl.add_widget(tip)
+            mv.add_widget(fl)
+            mv.bind(on_touch_down=lambda *a: mv.dismiss())
+            mv.open()
+            Clock.schedule_once(again, 0.05)
+            return
+    except Exception:
+        traceback.print_exc()
+    try:
+        import look5
+        look5.preview(pic, kind)
+    except Exception:
+        traceback.print_exc()
 
 
 def confirm(title, msg, yes_txt, fn):
@@ -287,7 +343,8 @@ def build_store(col):
             for key, nm, pic, pd in CARS:
                 g.add_widget(item_tile(pic, nm, "%s/day" % fmt(pd),
                                        lambda key=key, nm=nm, pd=pd: buy_item(key, nm, pd, "car"),
-                                       "%d days left" % days_left(key) if owned(key) else ""))
+                                       "%d days left" % days_left(key) if owned(key) else "",
+                                       play=lambda pic=pic, key=key: play_preview(pic, "car", key)))
         elif tab == "Frame":
             for fid, nm, price, need in M.FRAMES:
                 if need:
@@ -296,18 +353,21 @@ def build_store(col):
                 key = "frame_" + fid
                 g.add_widget(item_tile("frame_" + fid, nm, "%s/day" % fmt(pd),
                                        lambda key=key, nm=nm, pd=pd: buy_item(key, nm, pd, "frame"),
-                                       "%d days left" % days_left(key) if owned(key) else ""))
+                                       "%d days left" % days_left(key) if owned(key) else "",
+                                       play=lambda fid=fid: play_preview("frame_" + fid, "frame")))
         elif tab == "Seat":
             for sk, nm, pd in SEATS:
                 key = "seat_" + sk
                 g.add_widget(item_tile("seatskin_%s_on" % sk, nm, "%s/day" % fmt(pd),
                                        lambda key=key, nm=nm, pd=pd: buy_item(key, nm, pd, "seat"),
-                                       "%d days left" % days_left(key) if owned(key) else ""))
+                                       "%d days left" % days_left(key) if owned(key) else "",
+                                       play=lambda sk=sk: play_preview("seatskin_%s_on" % sk, "seat")))
         elif tab == "Mic Wave":
             for key, nm, colr, pd in WAVES:
                 t = item_tile("ring_wave", nm, "%s/day" % fmt(pd),
                               lambda key=key, nm=nm, pd=pd: buy_item(key, nm, pd, "wave"),
-                              "%d days left" % days_left(key) if owned(key) else "")
+                              "%d days left" % days_left(key) if owned(key) else "",
+                              play=lambda: play_preview("ring_wave", "wave"))
                 t.image.color = (colr[0], colr[1], colr[2], 1)
                 g.add_widget(t)
         elif tab == "Special":
