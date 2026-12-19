@@ -194,7 +194,7 @@ NAV = [("Rooms", "Home", "nav_home"), ("Games", "Games", "nav_games"), (None, ""
 def bottom_bar(home):
     a = M.app()
     s = a.store
-    holder = FloatLayout(size_hint_y=None, height=dp(70))
+    holder = FloatLayout(size_hint_y=None, height=dp(66))
     bar = BoxLayout(size_hint=(1, None), height=dp(66), pos_hint={"x": 0, "y": 0},
                     padding=(dp(6), dp(4)))
     glass_bar(bar)
@@ -213,8 +213,8 @@ def bottom_bar(home):
         t.bind(on_release=lambda *x, k=key: home.show(k))
         bar.add_widget(t)
     # big round "Live" mic in the middle, raised above the bar
-    live = TapFloat(size_hint=(None, None), size=(dp(52), dp(52)),   # smaller mic, sits in the bar
-                    pos_hint={"center_x": 0.5, "top": 1})
+    live = TapFloat(size_hint=(None, None), size=(dp(40), dp(40)),   # small mic inside the bar (no big raised button)
+                    pos_hint={"center_x": 0.5, "center_y": 0.47})
     with live.canvas.before:
         Color(PINK[0], PINK[1], PINK[2], 0.30)
         glow = Ellipse()
@@ -231,12 +231,12 @@ def bottom_bar(home):
         e2.pos, e2.size = w.pos, w.size
         ring.circle = (w.center_x, w.center_y, w.width / 2 - dp(1))
     live.bind(pos=upd, size=upd)
-    live.add_widget(Image(source=A + "nav_mic.png", size_hint=(None, None), size=(dp(26), dp(26)),
+    live.add_widget(Image(source=A + "nav_mic.png", size_hint=(None, None), size=(dp(20), dp(20)),
                           pos_hint={"center_x": 0.5, "center_y": 0.5}))
     live.bind(on_release=lambda *x: a.enter_room(s["room_name"], s["uid"], s["seats"]))
     holder.add_widget(live)
-    pulse = Animation(size=(dp(55), dp(55)), d=0.9, t="in_out_sine") + \
-        Animation(size=(dp(52), dp(52)), d=0.9, t="in_out_sine")
+    pulse = Animation(size=(dp(42), dp(42)), d=0.9, t="in_out_sine") + \
+        Animation(size=(dp(40), dp(40)), d=0.9, t="in_out_sine")
     pulse.repeat = True
     pulse.start(live)
     holder.bind(parent=lambda w, p: Animation.cancel_all(live) if p is None else None)
