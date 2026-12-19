@@ -151,6 +151,15 @@ def avatar_widget(size, s=None, frame=True, wings=True):
                   fit_mode="contain")
         fl.add_widget(f)
         items.append((f, 0, 0))
+        # picture ON TOP of the frame: an exact circle with a thin gold ring (the frame's oval hole can't cut it)
+        fl.remove_widget(pic)
+        fl.add_widget(pic)
+        from kivy.graphics import Color as _Cg, Line as _Lg
+        with pic.canvas.after:
+            _Cg(1, 0.83, 0.42, 1)
+            _gl = _Lg(width=dp(1.4))
+        pic.bind(pos=lambda w, *x: setattr(_gl, "circle", (w.center_x, w.center_y, w.width / 2)),
+                 size=lambda w, *x: setattr(_gl, "circle", (w.center_x, w.center_y, w.width / 2)))
     else:
         # badge-style frames (SVIP art) have no opening: never put the photo inside them.
         # Clean round photo with a gold ring instead, SVIP badge under it.

@@ -842,35 +842,43 @@ class MeTab(BoxLayout):
         u = ui()
         a = M.app()
         s = a.store
+        INK = (1, 1, 1)                        # dark glowing page now (like Second's Me, VIBE's own violet colours)
+        INK2 = (0.80, 0.74, 0.95)
         # light lavender page (like AYOME, a little different colour than Second's warm orange) - never dark
         from kivy.graphics import Rectangle
+        from kivy.graphics import Color as _Cw, Ellipse as _El
         with self.canvas.before:
-            self._bgr = Rectangle(source=A + "me_bg_couple.jpg", pos=self.pos, size=self.size)   # soft couple at sunset
-            from kivy.graphics import Color as _Cw
-            _Cw(1, 1, 1, 0.38)                                 # light wash so it stays soft and the text reads well
-            self._bgw = Rectangle(pos=self.pos, size=self.size)
+            _Cw(0.10, 0.05, 0.22, 1)               # deep violet
+            self._bgr = Rectangle(pos=self.pos, size=self.size)
+            _Cw(0.45, 0.15, 0.70, 0.35)            # soft glows
+            self._g1 = _El()
+            _Cw(0.95, 0.35, 0.65, 0.18)
+            self._g2 = _El()
             _Cw(1, 1, 1, 1)
 
         def _lay(*x):
-            self._bgr.pos = self._bgw.pos = self.pos
-            self._bgr.size = self._bgw.size = self.size
+            self._bgr.pos, self._bgr.size = self.pos, self.size
+            self._g1.pos = (self.x - self.width * 0.3, self.top - self.height * 0.45)
+            self._g1.size = (self.width * 1.1, self.height * 0.5)
+            self._g2.pos = (self.right - self.width * 0.6, self.y + self.height * 0.2)
+            self._g2.size = (self.width * 0.9, self.height * 0.45)
         self.bind(pos=_lay, size=_lay)
         col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10),
                         padding=(dp(12), dp(6), dp(12), dp(90)))
         col.bind(minimum_height=col.setter("height"))
         # header
-        hd = BoxLayout(size_hint_y=None, height=dp(112), spacing=dp(12), padding=(dp(4), dp(4)))
-        av = M.social.avatar_widget(dp(96), s)
-        avt = Tap(size_hint=(None, None), size=(dp(100), dp(100)))
+        hd = BoxLayout(size_hint_y=None, height=dp(150), spacing=dp(10), padding=(dp(2), dp(4)))
+        av = M.social.avatar_widget(dp(140), s)
+        avt = Tap(size_hint=(None, None), size=(dp(144), dp(144)))
         avt.add_widget(av)
         avt.bind(on_release=lambda *x: my_profile_page())
         hd.add_widget(avt)
         inf = BoxLayout(orientation="vertical", spacing=dp(3), padding=(0, dp(8)))
-        nr = BoxLayout(size_hint_y=None, height=dp(26))
+        nr = BoxLayout(size_hint_y=None, height=dp(38))
         if s.d.get("owner_ok") or str(s["uid"]) == "143":
-            nr.add_widget(u.Text(M.owner_name_markup(26), 20, INK, wrap=False, shorten=True))   # big bold stylish SHUT UP
+            nr.add_widget(u.Text(M.owner_name_markup(34), 28, INK, wrap=False, shorten=True))   # big bold stylish SHUT UP
         else:
-            nr.add_widget(u.Text("[b]%s[/b]" % s["name"], 20, INK, wrap=False, shorten=True))
+            nr.add_widget(u.Text("[b]%s[/b]" % s["name"], 24, INK, wrap=False, shorten=True))
         go = u.Btn(">", (1, 1, 1, 0.08), size=15, size_hint=(None, None), width=dp(30), height=dp(26), radius=dp(13))
         go.bind(on_release=lambda *x: my_profile_page())
         nr.add_widget(go)
@@ -938,32 +946,37 @@ class MeTab(BoxLayout):
                 self.new_badge.text = "+%d" % n
                 self.new_badge.opacity = 1
         load_visitors(got_v)
-        # two compact cards
-        cards = BoxLayout(size_hint_y=None, height=dp(66), spacing=dp(10))
-        bal = Tap(padding=(dp(12), dp(8)), spacing=dp(8))
-        u.round_bg(bal, (0.16, 0.20, 0.32, 0.95), dp(16), depth=True)
-        bt = BoxLayout(orientation="vertical")
-        bt.add_widget(u.Text("[b]Balance[/b]", 13, GOLD, wrap=False))
-        bt.add_widget(u.Text("%s  >" % u.fmt(s["coins"]), 12, wrap=False))
-        bal.add_widget(bt)
-        bal.add_widget(Image(source=A + "coin.png", size_hint_x=None, width=dp(38)))
-        bal.bind(on_release=lambda *x: a.open_named("wallet"))
-        cards.add_widget(bal)
+        # big SVIP card (gold edge) with Enter, then a 4-icon panel - like Second's Me, VIBE colours
         lv = s.svip()
-        sv = Tap(padding=(dp(12), dp(8)), spacing=dp(8))
-        u.round_bg(sv, (0.50, 0.12, 0.18, 0.95), dp(16), depth=True)
-        stt = BoxLayout(orientation="vertical")
-        stt.add_widget(u.Text("[b]SVIP[/b]", 13, GOLD, wrap=False))
-        stt.add_widget(u.Text(("SVIP%d  >" % lv) if lv else "GO  >", 12, wrap=False))
+        sv = Tap(size_hint_y=None, height=dp(112), padding=(dp(16), dp(10)), spacing=dp(8))
+        u.round_bg(sv, (0.30, 0.10, 0.42, 0.95), dp(22), line=(0.98, 0.80, 0.40, 1))
+        stt = BoxLayout(orientation="vertical", spacing=dp(2))
+        stt.add_widget(u.Text("[b]%s[/b]" % (("SVIP%d" % lv) if lv else "SVIP"), 34, GOLD, wrap=False))
+        stt.add_widget(u.Text(("SVIP%d active" % lv) if lv else "Frames, entry, bubble, mic wave", 13, INK2, wrap=False))
+        en = u.Text("[b]Enter  >[/b]", 14, GOLD, halign="center", wrap=False, size_hint=(None, None), size=(dp(96), dp(28)))
+        u.round_bg(en, (0, 0, 0, 0.25), dp(14), line=(0.98, 0.80, 0.40, 1))
+        stt.add_widget(en)
         sv.add_widget(stt)
-        sv.add_widget(Image(source=A + "svip%d.png" % max(1, min(8, lv or 1)), size_hint_x=None, width=dp(60),
+        sv.add_widget(Image(source=A + "svip%d.png" % max(1, min(8, lv or 1)), size_hint_x=None, width=dp(140),
                             fit_mode="contain"))
         sv.bind(on_release=lambda *x: a.open_named("svip"))
-        cards.add_widget(sv)
-        col.add_widget(cards)
+        col.add_widget(sv)
+        qp = BoxLayout(size_hint_y=None, height=dp(86), padding=(dp(6), dp(8)))
+        u.round_bg(qp, (1, 1, 1, 0.08), dp(20), line=(0.75, 0.55, 1, 0.6))
+        for ic, nm, fn in (("coin", "Wallet", lambda: a.open_named("wallet")),
+                           ("li_medal", "Badges", lambda: M.social.open_rewards("badges")),
+                           ("li_store", "Store", lambda: a.open_named("store")),
+                           ("li_dress", "VIP", lambda: a.open_named("svip"))):
+            q = Tap(orientation="vertical", spacing=dp(4))
+            q.add_widget(Image(source=A + ic + ".png", fit_mode="contain"))
+            q.add_widget(u.Text(nm, 13, INK, halign="center", wrap=False, size_hint_y=None, height=dp(20)))
+            q.bind(on_release=lambda *x, fn=fn: fn())
+            qp.add_widget(q)
+        col.add_widget(qp)
+        bal = None
         # clean list
         lst = BoxLayout(orientation="vertical", size_hint_y=None, padding=(dp(6), dp(4)))
-        u.round_bg(lst, (1, 1, 1, 1), dp(18))
+        u.round_bg(lst, (1, 1, 1, 0.07), dp(18), line=(0.75, 0.55, 1, 0.35))
         # same order as AYOME
         rows = [("li_bd", "BD center", lambda: a.open_named("staff") if s.d.get("role", "") else M.toast("Ask the official team on WhatsApp (Feedback & Help) to join as BD / Agency / Host")),
                 ("li_invite", "Invite friends", lambda: invite_friends(s)),
@@ -989,7 +1002,7 @@ class MeTab(BoxLayout):
         for pic, title, fn in rows:
             r = Tap(size_hint_y=None, height=dp(54), padding=(dp(16), dp(4)), spacing=dp(14))
             r.add_widget(Image(source=A + pic + ".png", size_hint_x=None, width=dp(28), fit_mode="contain"))
-            tl = u.Text(title, 17, (0.13, 0.13, 0.16), wrap=False, halign="left")
+            tl = u.Text(title, 17, (1, 1, 1), wrap=False, halign="left")
             tl.bind(size=lambda w, *x: setattr(w, "text_size", w.size))   # keep the name on the left, next to its icon
             r.add_widget(tl)
             if title == "Level":
