@@ -147,7 +147,6 @@ def lv_chip(kind, lv):
     bold "Lv.N", and a light that sweeps across. Higher levels shine brighter and faster."""
     u = ui()
     from kivy.graphics import Color as _C, RoundedRectangle as _RR, Rectangle as _R
-    from kivy.uix.stencilview import StencilView
     from kivy.animation import Animation
     try:
         import store5
@@ -161,7 +160,7 @@ def lv_chip(kind, lv):
             dark, light = d_, l_
     w = dp(64)
     p = FloatLayout(size_hint=(None, None), size=(w, dp(22)))
-    body = StencilView(size_hint=(None, None), size=(w - dp(8), dp(18)), pos_hint={"right": 1, "center_y": 0.5})
+    body = FloatLayout(size_hint=(None, None), size=(w - dp(8), dp(18)), pos_hint={"right": 1, "center_y": 0.5})
     with body.canvas.before:
         _C(1, 0.92, 0.6, 1)                                     # thin gold rim
         rim = _RR(radius=[dp(9)])
@@ -192,7 +191,11 @@ def lv_chip(kind, lv):
         def sweep(dt):                               # light running across the badge
             st["x"] = (st["x"] + dt / sp) % 1.6
             f = st["x"]
-            sh.pos = (body.x + (body.width + dp(20)) * f - dp(20), body.y)
+            x = body.x + body.width * f - dp(10)
+            lo, hi = body.x + dp(2), body.right - dp(2)
+            x0, x1 = max(lo, x), min(hi, x + dp(10))          # stay inside the badge
+            sh.pos = (x0, body.y + dp(2))
+            sh.size = (max(0, x1 - x0), body.height - dp(4))
             sc.a = (0.30 + min(0.45, lv / 120.0)) if f < 1.0 else 0.0
         from kivy.clock import Clock
         ev = Clock.schedule_interval(sweep, 1 / 30.0)
@@ -200,15 +203,6 @@ def lv_chip(kind, lv):
         a = Animation(size=(dp(27), dp(27)), d=0.6, t="in_out_sine") + Animation(size=(dp(23), dp(23)), d=0.6, t="in_out_sine")
         a.repeat = True
         a.start(crest)
-        if lv >= 30:                                  # breathing glow around high levels
-            with p.canvas.before:
-                gc = _C(*light, 0.0)
-                gr = _RR(radius=[dp(12)])
-            p.bind(pos=lambda wd, *x: setattr(gr, "pos", (wd.x + dp(4), wd.y - dp(2))),
-                   size=lambda wd, *x: setattr(gr, "size", (wd.width - dp(2), wd.height + dp(4))))
-            g = Animation(a=min(0.8, 0.25 + lv / 120.0), d=0.9) + Animation(a=0.05, d=0.9)
-            g.repeat = True
-            g.start(gc)
     except Exception:
         pass
     return p
@@ -890,31 +884,31 @@ class MeTab(BoxLayout):
         lst = BoxLayout(orientation="vertical", size_hint_y=None, padding=(dp(6), dp(4)))
         u.round_bg(lst, (1, 1, 1, 1), dp(18))
         # same order as AYOME
-        rows = [("ic_admin", "BD center", lambda: a.open_named("staff") if s.d.get("role", "") else M.toast("Ask the official team on WhatsApp (Feedback & Help) to join as BD / Agency / Host")),
-                ("ic_invite", "Invite friends", lambda: invite_friends(s)),
-                ("ic_wall", "Upload room theme", lambda: a.open_named("custom")),
-                ("ach_king", "Medal gallery", lambda: M.social.open_rewards("badges")),
-                ("vehicle_1", "Store", lambda: a.open_named("store")),
-                ("frame_p_gold", "My dress", lambda: my_profile_page()),
-                ("family", "Family", lambda: a.open_named("family")),
-                ("badge_crown", "Level", lambda: a.open_named("levels")),
-                ("ic_msg", "Feedback & Help", lambda: feedback()),
-                ("ic_invite", "Login / link account", lambda: __import__("login").login_sheet(force=True)),
-                ("ic_edit", "Log out", lambda: __import__("login").logout()),
-                ("ic_edit", "Settings", lambda: a.open_named("settings")),
-                ("rw_chest", "Bag", lambda: a.open_named("bag")),
-                ("rw_chest", "Rewards (buying + room)", lambda: __import__("room_rewards").open_buy_page()),
-                ("rw_gift", "Tasks & Daily reward", lambda: M.social.open_rewards("missions")),
-                ("ach_crown1", "Ranking", lambda: M.social.open_rewards("leaderboard")),
-                ("ic_search", "Find people", lambda: M.social.search_user())]
+        rows = [("li_bd", "BD center", lambda: a.open_named("staff") if s.d.get("role", "") else M.toast("Ask the official team on WhatsApp (Feedback & Help) to join as BD / Agency / Host")),
+                ("li_invite", "Invite friends", lambda: invite_friends(s)),
+                ("li_theme", "Upload room theme", lambda: a.open_named("custom")),
+                ("li_medal", "Medal gallery", lambda: M.social.open_rewards("badges")),
+                ("li_store", "Store", lambda: a.open_named("store")),
+                ("li_dress", "My dress", lambda: my_profile_page()),
+                ("li_family", "Family", lambda: a.open_named("family")),
+                ("li_level", "Level", lambda: a.open_named("levels")),
+                ("li_feedback", "Feedback & Help", lambda: feedback()),
+                ("li_settings", "Settings", lambda: a.open_named("settings")),
+                ("li_bag", "Bag", lambda: a.open_named("bag")),
+                ("li_rewards", "Rewards", lambda: __import__("room_rewards").open_buy_page()),
+                ("li_tasks", "Tasks & Daily reward", lambda: M.social.open_rewards("missions")),
+                ("li_ranking", "Ranking", lambda: M.social.open_rewards("leaderboard")),
+                ("li_search", "Find people", lambda: M.social.search_user()),
+                ("li_login", "Login / link account", lambda: __import__("login").login_sheet(force=True)),
+                ("li_logout", "Log out", lambda: __import__("login").logout())]
         if s.d.get("owner_ok") or s.d.get("admin_pass"):
-            rows.append(("ic_admin", "Owner Panel", lambda: a.open_named("owner")))
+            rows.insert(0, ("li_bd", "Owner Panel", lambda: a.open_named("owner")))
         elif s.d.get("role", "") in ("Super Admin", "Manager", "Admin", "CS", "Reseller"):
             rows.append(("ic_admin", "Staff Panel", lambda: a.open_named("staff")))
         for pic, title, fn in rows:
-            r = Tap(size_hint_y=None, height=dp(58), padding=(dp(14), dp(4)), spacing=dp(16))
-            r.add_widget(Image(source=A + pic + ".png", size_hint_x=None, width=dp(32), fit_mode="contain"))
-            tl = u.Text(title, 17, INK, wrap=False, halign="left")
+            r = Tap(size_hint_y=None, height=dp(54), padding=(dp(16), dp(4)), spacing=dp(14))
+            r.add_widget(Image(source=A + pic + ".png", size_hint_x=None, width=dp(28), fit_mode="contain"))
+            tl = u.Text(title, 17, (0.13, 0.13, 0.16), wrap=False, halign="left")
             tl.bind(size=lambda w, *x: setattr(w, "text_size", w.size))   # keep the name on the left, next to its icon
             r.add_widget(tl)
             if title == "Level":
