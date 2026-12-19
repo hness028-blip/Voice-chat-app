@@ -255,11 +255,15 @@ def user_card(name, uid="", svip=0, room=None, seat=None):
         mv.dismiss()
         if me:
             my_profile_page()
-        elif uid.isdigit():
-            M.social.user_profile(uid, name)          # also records my visit on the server
-        else:
-            import look2
-            look2.open_profile_page(name, uid or None, seat, room)
+            return
+        import look2
+        look2.open_profile_page(name, uid or None, seat, room)   # big-photo profile like the big apps
+        if uid.isdigit():
+            try:                                                   # still records my visit on the server
+                st = S()
+                M._bg_call(lambda: st._post("/vc/user", {"uid": uid, "me": st["uid"]}), lambda r, e: None)
+            except Exception:
+                pass
     full.bind(on_release=open_full)
     acts.add_widget(full)
     box.add_widget(acts)
