@@ -1326,6 +1326,11 @@ def claim_owner():
 def build_owner(col):
     """The owner controls everything from inside the app (same as the web panel)."""
     s = app().store
+    try:                                   # moving gold crown "OWNER PANEL" banner (svga/owner_banner.svga)
+        import svga_player
+        col.add_widget(svga_player.SvgaView("owner_banner.svga", loops=0, size_hint_y=None, height=dp(150)))
+    except Exception:
+        pass
     if s.d.get("admin_pass") and not s.d.get("owner_ok"):
         claim_owner()
     if not s.d.get("admin_pass"):
