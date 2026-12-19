@@ -631,12 +631,21 @@ def visitors_page():
 
 
 # ---------------------------------------------------------------- Me tab
+INK = (0.14, 0.10, 0.20)          # dark text on the light Me page
+INK2 = (0.45, 0.40, 0.52)
+
+
 class MeTab(BoxLayout):
     def __init__(self, **kw):
         super().__init__(orientation="vertical", **kw)
         u = ui()
         a = M.app()
         s = a.store
+        # light lavender page (like AYOME, a little different colour than Second's warm orange) - never dark
+        from kivy.graphics import Rectangle
+        with self.canvas.before:
+            self._bgr = Rectangle(source=A + "me_bg_lavender.png", pos=self.pos, size=self.size)
+        self.bind(pos=lambda *x: setattr(self._bgr, "pos", self.pos), size=lambda *x: setattr(self._bgr, "size", self.size))
         col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10),
                         padding=(dp(12), dp(6), dp(12), dp(90)))
         col.bind(minimum_height=col.setter("height"))
@@ -649,13 +658,13 @@ class MeTab(BoxLayout):
         hd.add_widget(avt)
         inf = BoxLayout(orientation="vertical", spacing=dp(3), padding=(0, dp(8)))
         nr = BoxLayout(size_hint_y=None, height=dp(26))
-        nr.add_widget(u.Text("[b]%s[/b]" % s["name"], 17, wrap=False, shorten=True))
+        nr.add_widget(u.Text("[b]%s[/b]" % s["name"], 20, INK, wrap=False, shorten=True))
         go = u.Btn(">", (1, 1, 1, 0.08), size=15, size_hint=(None, None), width=dp(30), height=dp(26), radius=dp(13))
         go.bind(on_release=lambda *x: my_profile_page())
         nr.add_widget(go)
         inf.add_widget(nr)
         idr = BoxLayout(size_hint_y=None, height=dp(22), spacing=dp(6))
-        idl = u.Text("ID %s" % s["uid"], 12, M.C.sub, wrap=False, size_hint_x=None, width=dp(96))
+        idl = u.Text("[b]ID %s[/b]" % s["uid"], 15, INK, wrap=False, size_hint_x=None, width=dp(110))
         idr.add_widget(idl)
         cp = u.Btn("Copy", (1, 1, 1, 0.10), size=10, size_hint=(None, None), width=dp(46), height=dp(20), radius=dp(10))
         cp.bind(on_release=lambda *x: copy_id(s["uid"]))
@@ -672,10 +681,10 @@ class MeTab(BoxLayout):
                          ("visitors", "Visitors")):
             b = FloatLayout()
             inner = Tap(orientation="vertical", pos_hint={"x": 0, "y": 0})
-            v = u.Text("[b]%s[/b]" % (len(s.d.get("following", [])) if key == "following" else "0"), 16,
+            v = u.Text("[b]%s[/b]" % (len(s.d.get("following", [])) if key == "following" else "0"), 20, INK,
                        halign="center", wrap=False)
             inner.add_widget(v)
-            inner.add_widget(u.Text(lbl, 11, M.C.sub, halign="center", wrap=False))
+            inner.add_widget(u.Text(lbl, 13, INK2, halign="center", wrap=False))
             b.add_widget(inner)
             self.cnt[key] = v
             if key == "visitors":
@@ -729,21 +738,22 @@ class MeTab(BoxLayout):
         col.add_widget(cards)
         # clean list
         lst = BoxLayout(orientation="vertical", size_hint_y=None, padding=(dp(6), dp(4)))
-        u.round_bg(lst, M.C.card, dp(18))
-        rows = [("vehicle_1", "Store", lambda: a.open_named("store")),
-                ("frame_p_gold", "My dress (laga hua)", lambda: my_profile_page()),
-                ("rw_chest", "Bag", lambda: a.open_named("bag")),
-                ("badge_crown", "Level", lambda: a.open_named("levels")),
-                ("family", "Family", lambda: a.open_named("family")),
-                ("ach_king", "Badges", lambda: M.social.open_rewards("badges")),
-                ("rw_gift", "Tasks & Daily reward", lambda: M.social.open_rewards("missions")),
-                ("rw_star", "Rewards", lambda: M.social.open_rewards("daily")),
-                ("ach_crown1", "Ranking", lambda: M.social.open_rewards("leaderboard")),
-                ("ic_search", "Find people", lambda: M.social.search_user()),
+        u.round_bg(lst, (1, 1, 1, 1), dp(18))
+        # same order as AYOME
+        rows = [("ic_admin", "BD center", lambda: a.open_named("staff") if s.d.get("role", "") else M.toast("Ask the official team on WhatsApp (Feedback & Help) to join as BD / Agency / Host")),
                 ("ic_invite", "Invite friends", lambda: invite_friends(s)),
-                ("ic_wall", "Customize", lambda: a.open_named("custom")),
+                ("ic_wall", "Upload room theme", lambda: a.open_named("custom")),
+                ("ach_king", "Medal gallery", lambda: M.social.open_rewards("badges")),
+                ("vehicle_1", "Store", lambda: a.open_named("store")),
+                ("frame_p_gold", "My dress", lambda: my_profile_page()),
+                ("family", "Family", lambda: a.open_named("family")),
+                ("badge_crown", "Level", lambda: a.open_named("levels")),
+                ("ic_msg", "Feedback & Help", lambda: feedback()),
                 ("ic_edit", "Settings", lambda: a.open_named("settings")),
-                ("ic_msg", "Feedback & Help", lambda: feedback())]
+                ("rw_chest", "Bag", lambda: a.open_named("bag")),
+                ("rw_gift", "Tasks & Daily reward", lambda: M.social.open_rewards("missions")),
+                ("ach_crown1", "Ranking", lambda: M.social.open_rewards("leaderboard")),
+                ("ic_search", "Find people", lambda: M.social.search_user())]
         if s.d.get("owner_ok") or s.d.get("admin_pass"):
             rows.append(("ic_admin", "Owner Panel", lambda: a.open_named("owner")))
         elif s.d.get("role", "") in ("Super Admin", "Manager", "Admin", "CS", "Reseller"):
@@ -751,13 +761,13 @@ class MeTab(BoxLayout):
         for pic, title, fn in rows:
             r = Tap(size_hint_y=None, height=dp(58), padding=(dp(14), dp(4)), spacing=dp(16))
             r.add_widget(Image(source=A + pic + ".png", size_hint_x=None, width=dp(32), fit_mode="contain"))
-            tl = u.Text(title, 17, wrap=False, halign="left")
+            tl = u.Text(title, 17, INK, wrap=False, halign="left")
             tl.bind(size=lambda w, *x: setattr(w, "text_size", w.size))   # keep the name on the left, next to its icon
             r.add_widget(tl)
             if title == "Level":
                 r.add_widget(lv_chip("w", wealth_lv(s)))
                 r.add_widget(lv_chip("c", charm_lv(s)))
-            r.add_widget(u.Text(">", 15, M.C.sub, halign="right", wrap=False, size_hint_x=None, width=dp(20)))
+            r.add_widget(u.Text(">", 17, INK, halign="right", wrap=False, size_hint_x=None, width=dp(20)))
             r.bind(on_release=lambda *x, fn=fn: fn())
             lst.add_widget(r)
         lst.height = dp(58) * len(rows) + dp(8)
@@ -786,6 +796,9 @@ def feedback():
     """Official WhatsApp numbers (owner sets them in the Owner Panel); tap = open WhatsApp."""
     s = S()
     nums = [x for x in (s.admin.get("contacts") or []) if "|" in x]
+    import re as _re0
+    if not any(_re0.sub(r"[^0-9]", "", x).endswith("2269712554") for x in nums):
+        nums.insert(0, "Official | +1 226 971 2554")     # the owner's own number is always the main one
     if nums:
         u = ui()
         mv, box = M.sheet("Feedback & Help", 0.6)
