@@ -179,6 +179,38 @@ def top_cards():
     return row
 
 
+def top3_banners():
+    """His moving TOP banners (Rank 1-2-3, CP No.1 couple, Family 1-2-3), sliding by themselves,
+    pictures in the round holes."""
+    from kivy.uix.carousel import Carousel
+    from kivy.uix.floatlayout import FloatLayout
+    from kivy.clock import Clock
+    from kivy.core.window import Window
+    holes = {"v_top3_rank": [(0.504, 0.569, 0.158), (0.27, 0.605, 0.122), (0.734, 0.605, 0.122)],
+             "v_top3_cp": [(0.296, 0.571, 0.23), (0.704, 0.569, 0.23)],
+             "v_top3_family": [(0.511, 0.491, 0.225), (0.196, 0.529, 0.173), (0.816, 0.529, 0.175)]}
+    w = Window.width - dp(28)
+    h = w * 250 / 400.0
+    car = Carousel(direction="right", loop=True, size_hint_y=None, height=h)
+    for art, hs in holes.items():
+        f = FloatLayout()
+        for (x, y, d) in hs:
+            ph = Image(source=A + "avatar.png", fit_mode="cover", size_hint=(d * 1.06, d * 1.06 * w / h),
+                       pos_hint={"center_x": x, "center_y": 1 - y})
+            try:
+                from look4 import make_round
+                make_round(ph)
+            except Exception:
+                pass
+            f.add_widget(ph)
+        f.add_widget(Image(source=A + art + ".zip", anim_delay=1 / 12.0, fit_mode="fill", size_hint=(1, 1),
+                           pos_hint={"x": 0, "y": 0}))
+        car.add_widget(f)
+    ev = Clock.schedule_interval(lambda dt: car.load_next(), 5)
+    car.bind(parent=lambda w_, p: ev.cancel() if p is None else None)
+    return car
+
+
 def gift_banner():
     """Custom Gift banner: his moving treasure banner with the words on top."""
     from kivy.uix.floatlayout import FloatLayout
@@ -226,6 +258,7 @@ class HomeTab(BoxLayout):
         top_part = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10))
         top_part.bind(minimum_height=top_part.setter("height"))
         top_part.add_widget(gift_banner())
+        top_part.add_widget(top3_banners())   # his moving Rank / CP / Family TOP banners
         top_part.add_widget(top_cards())
         col.add_widget(top_part)
         # country chips
