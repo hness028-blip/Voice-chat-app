@@ -496,10 +496,14 @@ def role_tag(rl):
     return (rl, ROLE_COL.get(rl, (0.4, 0.4, 0.5)))
 
 
+WARM = (0.20, 0.07, 0.04)
+WARM2 = (0.36, 0.14, 0.06)
+
+
 def section_card(title):
     c = BoxLayout(orientation="vertical", size_hint_y=None, padding=(dp(14), dp(10)),
                   spacing=dp(8))
-    round_bg(c, TEAL2, dp(18), line=(0.25, 0.45, 0.45))
+    round_bg(c, WARM2, dp(18), line=(0.95, 0.55, 0.20))
     c.add_widget(Text("[b]( %s )[/b]" % title, 17, GOLD, size_hint_y=None, height=dp(24)))
     return c
 
@@ -514,7 +518,7 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
                    auto_dismiss=False)
     root = BoxLayout(orientation="vertical")
     with root.canvas.before:
-        Color(*TEAL, 1)
+        Color(*WARM, 1)
         bgr = Rectangle()
     root.bind(pos=lambda *x: setattr(bgr, "pos", root.pos),
               size=lambda *x: setattr(bgr, "size", root.size))
@@ -529,7 +533,7 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
                            fit_mode="cover", size_hint=(1.08, 1), pos_hint={"center_x": 0.5, "y": 0}))
     fade = Widget(size_hint=(1.1, 0.3), pos_hint={"center_x": 0.5, "y": 0})
     with fade.canvas:
-        Color(*TEAL, 0.9)
+        Color(*WARM, 0.9)
         fr = Rectangle()
     fade.bind(pos=lambda w, *x: setattr(fr, "pos", w.pos), size=lambda w, *x: setattr(fr, "size", w.size))
     cover.add_widget(fade)
@@ -546,7 +550,7 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     with fam_av.canvas.before:
         Color(*GOLD, 1)
         fe = RoundedRectangle(radius=[dp(14)])
-        Color(*TEAL, 1)
+        Color(*WARM, 1)
         fi = RoundedRectangle(radius=[dp(12)])
 
     def fa(*x):
@@ -579,7 +583,8 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
 
     # name, level, country, online
     nm_row = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
-    nm_lbl = Text("[b]%s[/b]" % name.upper(), 26, (0.45, 0.80, 1.0) if not sv_lv else GOLD,
+    _own = (me and str(s["uid"]) == "143") or name == "ShutUp"
+    nm_lbl = Text(M.owner_name_markup(30) if _own else "[b]%s[/b]" % name.upper(), 26, (0.45, 0.80, 1.0) if not sv_lv else GOLD,
                   wrap=False, size_hint_x=None, outline_width=1, outline_color=(0, 0, 0, 0.6))
     nm_lbl.texture_update()
     nm_lbl.width = nm_lbl.texture_size[0] + dp(4)
@@ -592,7 +597,8 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     nm_row.add_widget(Widget())
     col.add_widget(nm_row)
     id_row = BoxLayout(size_hint_y=None, height=dp(26), spacing=dp(6))
-    idp = pill("ID  %s" % uid, (0.40, 0.25, 0.75), size=12)
+    _special = _own or (me and s.d.get("pretty_id"))
+    idp = pill("ID  %s" % uid, (0.85, 0.10, 0.16) if _special else (0.55, 0.30, 0.12), size=13 if _special else 12)
     id_row.add_widget(idp)
     cp = Tap(size_hint_x=None, width=dp(46))
     cp.add_widget(Text("copy", 11, (0.75, 0.85, 0.85), halign="center"))
@@ -638,7 +644,7 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
 
     # stats card
     stats = BoxLayout(size_hint_y=None, height=dp(78), padding=(dp(8), dp(10)))
-    round_bg(stats, TEAL2, dp(18), line=(0.25, 0.45, 0.45))
+    round_bg(stats, WARM2, dp(18), line=(0.95, 0.55, 0.20))
     fol = len(s.d.get("following", [])) if me else abs(hash(name)) % 90
     fans = s.d.get("fans", 0) if me else abs(hash(name + "f")) % 2000
     sent = s["sent"] if me else abs(hash(name + "s")) % 900000
@@ -680,10 +686,9 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
         nr.add_widget(p_)
     nr.add_widget(Widget())
     npc.add_widget(nr)
-    col.add_widget(npc)
 
     # badges (medals): SVIP medals + level medals
-    bdc = section_card("Badges")
+    bdc = section_card("Medal gallery")
     bg_ = GridLayout(cols=5, spacing=dp(8), size_hint_y=None, height=dp(130))
     have = sv_lv
     bg_.cols = 4
@@ -706,19 +711,58 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
         bg_.add_widget(im)
     bdc.height = dp(380)
     bdc.add_widget(bg_)
-    col.add_widget(bdc)
 
     # Relationship / Honor / Dynamic
     body = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(170))
 
+    def _put(w):
+        if w.parent:
+            w.parent.remove_widget(w)
+        body.add_widget(w)
+        body.height = w.height
+
     def show_tab(i):
         body.clear_widgets()
         if i == 0:
+            dc = section_card("Posts")
+            dc.height = dp(120)
+            dc.add_widget(Text("No posts yet", 14, (0.95, 0.85, 0.75)))
+            _put(dc)
+        elif i == 1:
+            dr = section_card("Dress")
+            g = GridLayout(cols=3, spacing=dp(8), size_hint_y=None, height=dp(120))
+            d_ = s.d if me else {}
+            for key, lab in (("frame", "Frame"), ("car", "Vehicle"), ("bubble", "Bubble")):
+                cell = BoxLayout(orientation="vertical")
+                round_bg(cell, (0.45, 0.18, 0.08), dp(12))
+                v = str(d_.get(key) or "")
+                if v:
+                    try:
+                        import art as _a3
+                        cell.add_widget(_a3.Art(v))
+                    except Exception:
+                        cell.add_widget(Image(source=A + "%s.png" % v))
+                else:
+                    cell.add_widget(Text("-", 20, (0.8, 0.7, 0.6), halign="center"))
+                cell.add_widget(Text(lab, 12, GOLD, halign="center", size_hint_y=None, height=dp(18)))
+                g.add_widget(cell)
+            dr.add_widget(g)
+            dr.height = dp(170)
+            box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10))
+            box.add_widget(dr)
+            if npc.parent:
+                npc.parent.remove_widget(npc)
+            box.add_widget(npc)
+            box.height = dr.height + npc.height + dp(10)
+            _put(box)
+        elif i == 2:
+            _put(bdc)
+        elif i == 3:
             cpc = section_card("CP")
             cpc.height = dp(160)
             cps = dict(my_cps(s)) if me else ({s["name"]: my_cps(s)[name]} if name in my_cps(s) else {})
             if not cps:
-                cpc.add_widget(Text("No CP yet", 13, (0.7, 0.8, 0.8)))
+                cpc.add_widget(Text("No CP yet", 13, (0.95, 0.85, 0.75)))
             for who, k in list(cps.items())[:4]:
                 r = BoxLayout(spacing=dp(8), size_hint_y=None, height=dp(26))
                 r.add_widget(pill(CP_NAME.get(k, k), CP_COL.get(k, (0.5, 0.5, 0.5))))
@@ -730,21 +774,16 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
                 bt.add_widget(Text("[b]Make CP[/b]", 14, (1, 1, 1), halign="center"))
                 bt.bind(on_release=lambda *x: (mv.dismiss(), make_cp(room, seat)))
                 cpc.add_widget(bt)
-            body.add_widget(cpc)
-        elif i == 1:
-            hc = section_card("Honor")
-            hc.height = dp(160)
+            _put(cpc)
+        else:
+            hc = section_card("Gift")
+            hc.height = dp(200)
             g = GridLayout(cols=5, spacing=dp(6))
-            for gid, gname, price, pic in M.GIFTS:
+            for gid, gname, price, pic in M.GIFTS[:15]:
                 g.add_widget(Image(source=A + pic + ".png"))
             hc.add_widget(g)
-            body.add_widget(hc)
-        else:
-            dc = section_card("Dynamic")
-            dc.height = dp(120)
-            dc.add_widget(Text("No posts yet", 13, (0.7, 0.8, 0.8)))
-            body.add_widget(dc)
-    col.add_widget(tab_row(["Relationship", "Honor", "Dynamic"], show_tab, size=16))
+            _put(hc)
+    col.add_widget(tab_row(["Posts", "Dress", "Medal gallery", "Relationship", "Gift"], show_tab, active=1, size=13))
     col.add_widget(body)
     sc.add_widget(col)
     root.add_widget(sc)
@@ -752,7 +791,7 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     if not me and room is not None and seat is not None:
         acts = BoxLayout(size_hint_y=None, height=dp(58), spacing=dp(8), padding=(dp(10), dp(8)))
         with acts.canvas.before:
-            Color(*TEAL2, 1)
+            Color(*WARM2, 1)
             ar = Rectangle()
         acts.bind(pos=lambda *x: setattr(ar, "pos", acts.pos),
                   size=lambda *x: setattr(ar, "size", acts.size))
