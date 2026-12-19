@@ -18,6 +18,16 @@ _SHEETS = {}
 
 # gift id -> effect sheet
 GIFT_FX = {
+    "rx_party_lamp": "fx_party_lamp",
+    "rx_party_pizza": "fx_party_pizza",
+    "rx_party_moon": "fx_party_moon",
+    "rx_party_hero": "fx_party_hero",
+    "rx_party_bouquet": "fx_party_bouquet",
+    "rx_party_trophy": "fx_party_trophy",
+    "rx_party_icecream": "fx_party_icecream",
+    "rx_party_clover": "fx_party_clover",
+    "rx_party_guitar": "fx_party_guitar",
+    "rx_party_unicorn": "fx_party_unicorn",
     "rx_party_giftbox": "fx_party_giftbox",
     "rx_party_soundwave": "fx_party_soundwave",
     "rx_party_music": "fx_party_music",
@@ -28,6 +38,16 @@ GIFT_FX = {
     "rx_chariot": "fx_chariot_gold", "rx_crown": "fx_crown", "rx_rubycrown": "fx_rubycrown",
 }
 NEW_GIFTS = [
+    ("rx_party_lamp", "Magic Lamp Wish", 4499, "party_lamp_icon"),
+    ("rx_party_pizza", "Pizza Party", 1999, "party_pizza_icon"),
+    ("rx_party_moon", "Moon and Stars Hug", 2999, "party_moon_icon"),
+    ("rx_party_hero", "Superhero Mic", 5999, "party_hero_icon"),
+    ("rx_party_bouquet", "Flower Bouquet", 3499, "party_bouquet_icon"),
+    ("rx_party_trophy", "Gaming Trophy XP", 6999, "party_trophy_icon"),
+    ("rx_party_icecream", "Ice Cream Smile", 1999, "party_icecream_icon"),
+    ("rx_party_clover", "Lucky Clover", 2499, "party_clover_icon"),
+    ("rx_party_guitar", "Rock Star Guitar", 5499, "party_guitar_icon"),
+    ("rx_party_unicorn", "Rainbow Unicorn", 7999, "party_unicorn_icon"),
     ("rx_party_giftbox", "Gift Box Pop-Up", 4999, "party_giftbox_icon"),
     ("rx_party_soundwave", "Soundwave Hug", 2999, "party_soundwave_icon"),
     ("rx_party_music", "Music Party", 3999, "party_music_icon"),
@@ -108,7 +128,7 @@ for _n in ["fx_car_black", "fx_car_emerald", "fx_car_gold", "fx_car_pink", "fx_c
            "fx_car_silver", "fx_chariot_gold", "fx_chariot_rose", "fx_chariot_sapphire", "fx_chariot_silver",
            "fx_chest", "fx_hearts", "fx_lion", "fx_lion_ice"]:
     SVGA_OF.setdefault(_n, _n)
-for _n in ("giftbox","soundwave","music","confetti","lantern"):
+for _n in ("giftbox","soundwave","music","confetti","lantern","lamp","pizza","moon","hero","bouquet","trophy","icecream","clover","guitar","unicorn"):
     SVGA_OF["fx_party_" + _n] = "party_" + _n
 # his real roaring lion (both lion gifts)
 for _k in ("fx_lion", "fx_lion_ice"):
