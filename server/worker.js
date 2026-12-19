@@ -46,6 +46,15 @@ if (p === "/admin" || p === "") return adminPage();
 let body = {};
 if (req.method === "POST") { try { body = await req.json(); } catch (e) { body = {}; } }
 if (p === "/vc/settings") return json(await getSettings(env));
+// worldwide gifts: big gifts and rockets are shown to everyone in the app (banner at the top)
+if (p === "/vc/world/post") {
+const it = { from: String(body.from || "").slice(0, 30), gift: String(body.gift || "").slice(0, 30),
+  pic: String(body.pic || "").slice(0, 60), count: Number(body.count || 1) || 1, to: String(body.to || "").slice(0, 30),
+  room: String(body.room || "").slice(0, 40), rid: String(body.rid || "").slice(0, 20), t: Date.now() };
+const list = [it].concat((await env.VC_KV.get("world", "json")) || []).slice(0, 10);
+await env.VC_KV.put("world", JSON.stringify(list)).catch(() => {});
+return json({ ok: true });
+}
 // small profile picture (DP) so everyone sees it on seats, chat and cards
 if (p === "/vc/pic/save") {
 const uid = String(body.uid || "").slice(0, 20), b64 = String(body.b64 || "");
@@ -100,6 +109,7 @@ blocked: !!u.blocked, reason: u.reason || "", add_coins: add, take_coins: take,
 settings: { win_rate: s.win_rate, lucky_backup: s.lucky_backup },
 app_off: !!s.app_off, notice: s.notice || "", name_denied: denied, name: nm,
 role: u.role || "",
+world: ((await env.VC_KV.get("world", "json")) || []).slice(0, 5),
 });
 }
 if (p === "/vc/follow") {

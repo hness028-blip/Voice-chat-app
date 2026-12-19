@@ -448,7 +448,16 @@ def open_gifts(room, target=None):
             room.play_gift(pic, n, price, won)
             try:                       # then the gift flies to the person, big -> small, a line for many
                 import giftfly
+                if "rocket" in str(pic):
+                    giftfly.rocket_launch(room)     # rocket: rises from the bottom over the whole room screen
                 giftfly.fly(room, pic, to, n)
+            except Exception:
+                traceback.print_exc()
+            try:                       # big gifts and every rocket: worldwide banner for everyone
+                import worldgift
+                if price >= worldgift.WORLD_PRICE or "rocket" in str(pic):
+                    worldgift.send(s, gname, pic, n, getattr(to, "user", "") or "", getattr(room, "title", ""),
+                                   str(getattr(room, "rid", "")))
             except Exception:
                 traceback.print_exc()
     send_b.bind(on_release=send)

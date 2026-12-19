@@ -2217,6 +2217,11 @@ class VoiceChatApp(App):
         threading.Thread(target=run, daemon=True).start()
 
     def after_ping(self, r):
+        try:                                  # worldwide gifts: colourful glass banner at the top for everyone
+            import worldgift
+            worldgift.on_ping(r)
+        except Exception:
+            pass
         add = int(r.get("add_coins") or 0)
         if add > 0:
             self.store.add(add)

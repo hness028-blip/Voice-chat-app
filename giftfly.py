@@ -87,3 +87,47 @@ def _spark(layer, im):
     an = Animation(opacity=0, width=dp(4), height=dp(4), center_x=s.center_x, center_y=s.center_y - dp(6), d=0.6)
     an.bind(on_complete=lambda *x: s.parent and layer.remove_widget(s))
     an.start(s)
+
+
+def rocket_launch(room):
+    """Rocket gift: rises from the bottom of the room screen with fire and coloured sparks and
+    crosses the whole screen."""
+    try:
+        layer = room.fx
+        W, H = Window.size
+        rw = W * 0.55
+        src = A + "rocket_red.zip" if os.path.exists(A + "rocket_red.zip") else A + "gift_rocket.png"
+        r = Image(source=src, anim_delay=1 / 12.0, size_hint=(None, None), size=(rw, rw), fit_mode="contain")
+        r.center_x = W / 2
+        r.y = -rw * 0.2
+        flame = Image(source=A + "halo.png", size_hint=(None, None), size=(rw * 0.5, rw * 0.5), color=(1, 0.6, 0.1, 0.9))
+        flame.center = (W / 2, r.y + rw * 0.05)
+        layer.add_widget(flame)
+        layer.add_widget(r)
+        shake = Animation(x=r.x - dp(4), d=0.05) + Animation(x=r.x + dp(4), d=0.05)
+        shake.repeat = True
+        shake.start(r)
+
+        def go(*a):
+            shake.cancel(r)
+            up = Animation(y=H + rw, d=2.6, t="in_cubic")
+            up.bind(on_progress=lambda *x: setattr(flame, "center", (r.center_x, r.y + rw * 0.05)))
+            up.bind(on_complete=lambda *x: (r.parent and layer.remove_widget(r), flame.parent and layer.remove_widget(flame)))
+            up.start(r)
+            cols = [(1, 0.83, 0.37, 1), (1, 0.31, 0.64, 1), (0.31, 0.76, 1, 1), (0.71, 0.48, 1, 1), (0.49, 1, 0.23, 1)]
+            for i in range(30):
+                Clock.schedule_once(lambda dt, i=i: _rspark(layer, r, cols[i % 5]), i * 0.08)
+        Clock.schedule_once(go, 0.7)
+    except Exception:
+        pass
+
+
+def _rspark(layer, r, col):
+    if r.parent is None:
+        return
+    s = Image(source=A + "halo.png", size_hint=(None, None), size=(dp(16), dp(16)), color=col)
+    s.center = (r.center_x + random.uniform(-dp(30), dp(30)), r.y + dp(10))
+    layer.add_widget(s)
+    an = Animation(opacity=0, center_y=s.center_y - dp(80), width=dp(4), height=dp(4), d=0.9)
+    an.bind(on_complete=lambda *x: s.parent and layer.remove_widget(s))
+    an.start(s)
