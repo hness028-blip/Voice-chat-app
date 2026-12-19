@@ -72,7 +72,11 @@ def vip_lv(s):
 
 def vip_badge(lv, h=None):
     h = h or dp(22)
-    return Image(source=A + "vip%d.png" % max(1, min(8, lv)), size_hint=(None, None),
+    k = max(1, min(8, lv))
+    if h >= dp(40):          # big places: the owner's moving crown-and-wings VIP badge
+        return Image(source=A + "badge_vipanim%d.zip" % k, anim_delay=1 / 14.0, size_hint=(None, None),
+                     size=(h * 1.7, h), fit_mode="contain")
+    return Image(source=A + "vip%d.png" % k, size_hint=(None, None),
                  size=(h * 2.8, h), fit_mode="contain")
 
 

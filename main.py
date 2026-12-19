@@ -259,7 +259,7 @@ class Seat(BoxLayout):
                 self.frame.anim_delay = 1 / 12.0
                 self.frame.opacity = 1
                 big = str(fr).startswith("pulse_svip") or str(fr).startswith("pulse_vipx")
-                self.frame.size = (dp(150), dp(150)) if str(fr).startswith("pulse_vipx") else ((dp(108), dp(108)) if big else (dp(86), dp(86)))
+                self.frame.size = (dp(98), dp(98)) if str(fr).startswith("pulse_vipx") else ((dp(108), dp(108)) if big else (dp(86), dp(86)))
                 self.pic.size = (dp(48), dp(48)) if big else (dp(46), dp(46))
                 self.halo.opacity = 0 if big else self.halo.opacity
             else:
@@ -1006,7 +1006,7 @@ class MeTab(BoxLayout):
         if fr_id:
             pic.size = (dp(62), dp(62))
             frm = Image(source=A + ("frame_%s.zip" if str(fr_id).startswith("pulse_") else "frame_%s.png") % fr_id, size_hint=(None, None),
-                        size=(dp(190), dp(190)) if str(fr_id).startswith("pulse_vipx") else ((dp(140), dp(140)) if str(fr_id).startswith("pulse_svip") else (dp(112), dp(112))), anim_delay=1 / 12.0)
+                        size=(dp(130), dp(130)) if str(fr_id).startswith("pulse_vipx") else ((dp(140), dp(140)) if str(fr_id).startswith("pulse_svip") else (dp(112), dp(112))), anim_delay=1 / 12.0)
             av.add_widget(frm)
 
         def place(*a):
