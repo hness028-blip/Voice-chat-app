@@ -175,6 +175,8 @@ def play(room, name, wide=True, loops=1, label=None):
         cy, top, bot, bh = _band(room)
         frames, info = sheet(name)
         ratio = info["h"] / float(info["w"])
+        if SVGA_OF.get(name) == "car_real":
+            ratio = 270 / 480.0
         w = W * (1.0 if wide else 0.75)
         h = w * ratio
         if h > bh * 1.15:
