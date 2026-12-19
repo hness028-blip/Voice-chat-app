@@ -655,6 +655,8 @@ def open_profile_page(name=None, uid=None, seat=None, room=None):
     plates = []
     if fam:
         plates.append(("Family Leader" if me else "Family Member", (0.30, 0.15, 0.45)))
+    if me and str(s["uid"]) == "143":
+        plates = [("Family Member", (0.30, 0.15, 0.45)), ("Family Leader", (0.30, 0.15, 0.45))]
     import art as _art
     _owner = me and str(s["uid"]) == "143"
     try:

@@ -26,7 +26,7 @@ VW = ["love", "kiss", "cool", "tongue", "lol", "star", "cry", "angry", "shh", "t
       "pinkheart", "broken", "thumb", "peace", "rock", "point", "ok", "hearthands", "hand", "clap"]
 # VIBE WORLD's own glossy emoji set (drawn for this app, different from Second's)
 # 1,000 Rs = 50,000 coins, so 4,999 coins is about 100 Rs, paid once
-PAID_STICKERS = [("bear_cool", "emo_bear_cool", 4999, "Cool Bear")]
+PAID_STICKERS = [("bear_arab", "emo_bear_arab", 4999, "Cool Bear")]
 VX = ["laugh", "love", "wink", "kiss", "cool", "wow", "shy", "party", "fire", "cry", "angry", "sleepy"]
 FLY = [("fly_kiss", "Flying kiss", "emo_vw_kiss", "emo_vw_heart"),
        ("fly_hearts", "Flying hearts", "emo_vw_pinkheart", "emo_vw_heart"),
@@ -105,15 +105,36 @@ def open_emojis(room):
     if not room.my_seat:
         M.toast("Take a seat (mic) first")
         return
-    mv, box = look2.panel(0.6)
-    head = BoxLayout(size_hint_y=None, height=dp(34))
-    head.add_widget(M.Text("[b]Emoji[/b]", 18, M.C.white, wrap=False))
+    mv, box = look2.panel(0.46)                       # half-screen sheet like the big apps
+    from ui import round_bg
+    tab = ["face"]
+    allmic = [bool(getattr(room, "emo_all_mic", False))]
+    head = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+    tabs = {}
+    for key, pic in (("face", "emo_vx_laugh"), ("heart", "emo_vw_heart"), ("bear", "emo_bear_arab")):
+        t = look2.Tap(size_hint_x=None, width=dp(52), padding=dp(4))
+        t.add_widget(Image(source=A + pic + ".png"))
+        t.bind(on_release=lambda *a, key=key: (tab.__setitem__(0, key), fill()))
+        tabs[key] = t
+        head.add_widget(t)
+    head.add_widget(Widget())
+    am = M.Btn("All Mic", (1, 1, 1, 0.12), size=13, size_hint=(None, None), width=dp(96), height=dp(36),
+               radius=dp(18))
+
+    def flip_all(*a):
+        allmic[0] = not allmic[0]
+        room.emo_all_mic = allmic[0]
+        am.set_color(M.C.main if allmic[0] else (1, 1, 1, 0.12))
+    am.bind(on_release=flip_all)
+    if allmic[0]:
+        am.set_color(M.C.main)
+    head.add_widget(am)
     box.add_widget(head)
-    g = GridLayout(cols=4, spacing=dp(10), size_hint_y=None, padding=(dp(4), dp(4)))
+    g = GridLayout(cols=4, spacing=dp(12), size_hint_y=None, padding=(dp(6), dp(6)))
     g.bind(minimum_height=g.setter("height"))
 
     def cell(pic, fn, label=""):
-        t = look2.Tap(orientation="vertical", size_hint_y=None, height=dp(86) if label else dp(72))
+        t = look2.Tap(orientation="vertical", size_hint_y=None, height=dp(90) if label else dp(78))
         t.add_widget(Image(source=A + pic + ".png"))
         if label:
             t.add_widget(M.Text(label, 11, (0.85, 0.85, 0.9), halign="center", wrap=False,
@@ -122,39 +143,62 @@ def open_emojis(room):
         g.add_widget(t)
 
     def send(e):
-        room.my_seat.show_emoji(e)
+        if allmic[0]:                                   # "All Mic": everyone on mic shows it
+            for st in room.seats:
+                if st.user:
+                    st.show_emoji(e)
+        else:
+            room.my_seat.show_emoji(e)
         try:
             M.app().store.task("emoji")
         except Exception:
             pass
-    for key, label, a_pic, b_pic in FLY:
-        cell(a_pic, lambda a_pic=a_pic, b_pic=b_pic: fly(room, room.my_seat, a_pic, b_pic), label)
-    cell("emo_vw_heart", lambda: fly(room, room.my_seat, "emo_vw_heart", "emo_vw_pinkheart", 16),
-         "Heart storm")
-    # paid animated sticker pack (pay once with coins, then use forever)
-    for key, pic, price, label in PAID_STICKERS:
-        def use(key=key, pic=pic, price=price, label=label):
-            st = M.app().store
-            packs = st.d.setdefault("sticker_packs", [])
-            if key in packs or str(st["uid"]) == "143":
-                send(A + pic + ".zip")
-                return
-            if not st.spend(price):
-                M.toast("%s costs %s coins - open Wallet" % (label, __import__("ui").fmt(price)), M.C.red)
-                return
-            packs.append(key)
-            st.save()
-            M.toast("%s unlocked!" % label, M.C.mint)
-            send(A + pic + ".zip")
-        st_ = M.app().store
-        own = key in st_.d.get("sticker_packs", []) or str(st_["uid"]) == "143"
-        cell(pic, use, label if own else "%s  %s" % (label, __import__("ui").fmt(price)))
-    for e in VX:
-        cell("emo_vx_" + e, lambda e=e: send("emo_vx_" + e))
-    for e in VW:
-        cell("emo_vw_" + e, lambda e=e: send("emo_vw_" + e))
-    for e in M.EMOJIS:
-        cell("emo_" + e, lambda e=e: send(e))
+
+    def fill():
+        g.clear_widgets()
+        for k, t in tabs.items():
+            t.canvas.before.clear()
+            if k == tab[0]:
+                round_bg(t, (1, 1, 1, 0.16), dp(12))
+        if tab[0] == "heart":
+            for key, label, a_pic, b_pic in FLY:
+                cell(a_pic, lambda a_pic=a_pic, b_pic=b_pic: fly(room, room.my_seat, a_pic, b_pic), label)
+            cell("emo_vw_heart", lambda: fly(room, room.my_seat, "emo_vw_heart", "emo_vw_pinkheart", 16),
+                 "Heart storm")
+            for e in ("heart", "pinkheart", "broken", "hearthands", "love", "kiss"):
+                cell("emo_vw_" + e, lambda e=e: send("emo_vw_" + e))
+            return
+        if tab[0] == "bear":
+            # paid animated sticker pack (pay once with coins, then use forever)
+            for key, pic, price, label in PAID_STICKERS:
+                def use(key=key, pic=pic, price=price, label=label):
+                    st = M.app().store
+                    packs = st.d.setdefault("sticker_packs", [])
+                    if key in packs or str(st["uid"]) == "143":
+                        send(A + pic + ".zip")
+                        return
+                    if not st.spend(price):
+                        M.toast("%s costs %s coins - open Wallet" % (label, __import__("ui").fmt(price)), M.C.red)
+                        return
+                    packs.append(key)
+                    st.save()
+                    M.toast("%s unlocked!" % label, M.C.mint)
+                    send(A + pic + ".zip")
+                st_ = M.app().store
+                own = key in st_.d.get("sticker_packs", []) or str(st_["uid"]) == "143"
+                cell(pic, use, label if own else "%s  %s" % (label, __import__("ui").fmt(price)))
+            for e in __import__("data").STICKERS:
+                cell("emo_" + e, lambda e=e: send(e))
+            return
+        for e in VX:
+            cell("emo_vx_" + e, lambda e=e: send("emo_vx_" + e))
+        for e in VW:
+            if e not in ("heart", "pinkheart", "broken"):
+                cell("emo_vw_" + e, lambda e=e: send("emo_vw_" + e))
+        for e in M.EMOJIS:
+            if e not in __import__("data").STICKERS:
+                cell("emo_" + e, lambda e=e: send(e))
+    fill()
     sv = ScrollView(do_scroll_x=False, bar_width=0)
     sv.add_widget(g)
     box.add_widget(sv)
@@ -204,24 +248,39 @@ def room_header(room):
     top = BoxLayout(size_hint_y=None, height=dp(56), spacing=dp(8))
     pic = look2.Tap(size_hint_x=None, width=dp(54))
     round_bg(pic, (0.1, 0.1, 0.12), dp(10))
-    pim = Image(source=A + "icon.png")
+    cover = A + "icon.png"
+    try:
+        if room.is_owner():
+            av = s.d.get("avatar", "")
+            if av:
+                cover = av if (av.startswith("/") or __import__("os").path.exists(av)) else A + av
+        else:
+            cover = A + room.cover if getattr(room, "cover", "") else cover
+    except Exception:
+        pass
+    pim = Image(source=cover, fit_mode="cover")
+    try:
+        from look4 import make_round
+        make_round(pim)
+    except Exception:
+        pass
     pic.add_widget(pim)
     pic.bind(on_release=lambda *a: look2.open_room_info(room))
     top.add_widget(pic)
     mid = look2.Tap(orientation="vertical")
     mid.add_widget(M.Text("[b]%s[/b]" % room.title, 17, (1, 1, 1), wrap=False, shorten=True))
     r2 = BoxLayout(spacing=dp(6))
-    r2.add_widget(M.Text("Room:%s" % room.rid, 12, (0.82, 0.82, 0.86), wrap=False,
-                         size_hint_x=None, width=dp(112)))
-    r2.add_widget(look2.pill("Lv.%d" % look2.room_level(s.d.get("room_exp", 0))[0],
-                             (0.10, 0.55, 0.30), size=10))
+    r2.add_widget(M.Text("ID:%s" % room.rid, 12, (0.85, 0.85, 0.9), wrap=False,
+                         size_hint_x=None, width=dp(86)))
+    lvn = look2.room_level(s.d.get("room_exp", 0))[0]
+    r2.add_widget(look2.pill("<> %d" % lvn, (0.85, 0.22, 0.35) if lvn >= 10 else (0.20, 0.55, 0.85), size=10))
     r2.add_widget(Widget())
     mid.add_widget(r2)
     mid.bind(on_release=lambda *a: look2.open_room_info(room))
     top.add_widget(mid)
     import room_ui
     top.add_widget(IconBtn("share", lambda: room_ui.invite(room)))
-    top.add_widget(IconBtn("power", lambda: M.app().go("home", "right")))
+    top.add_widget(IconBtn("power", lambda: exit_menu(room)))
     outer.add_widget(top)
     # second row: cup on the left, people in the room on the right
     r3 = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
@@ -285,3 +344,77 @@ def install(main):
         old_init(self, *a, **k)
         make_round(self.pic)
     main.Seat.__init__ = init
+
+
+
+# ---------------------------------------------------------------- exit: Minimize / Exit
+def exit_menu(room):
+    """Power button: Minimize (stay on mic, room keeps running, a bubble brings you back) or Exit."""
+    from kivy.uix.modalview import ModalView
+    import look2
+    from ui import round_bg, Text
+    mv = ModalView(size_hint=(0.8, None), height=dp(170), background="", background_color=(0, 0, 0, 0.55))
+    box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
+    round_bg(box, (0.12, 0.08, 0.20, 0.97), dp(20))
+    row = BoxLayout(spacing=dp(14))
+    for label, pic_txt, col, fn in (("Minimize", "_", (0.25, 0.55, 0.95, 1), lambda: minimize(room)),
+                                    ("Exit", "X", (0.90, 0.25, 0.30, 1), lambda: exit_room(room))):
+        t = look2.Tap(orientation="vertical", spacing=dp(4))
+        c = BoxLayout(size_hint=(None, None), size=(dp(64), dp(64)), pos_hint={"center_x": 0.5})
+        round_bg(c, col, dp(32))
+        c.add_widget(Text("[b]%s[/b]" % pic_txt, 26, (1, 1, 1), halign="center"))
+        t.add_widget(c)
+        t.add_widget(Text(label, 14, (1, 1, 1), halign="center", size_hint_y=None, height=dp(22)))
+        t.bind(on_release=lambda *a, fn=fn: (mv.dismiss(), fn()))
+        row.add_widget(t)
+    box.add_widget(row)
+    mv.add_widget(box)
+    mv.open()
+
+
+def minimize(room):
+    room.minimized = True
+    M.app().go("home", "right")
+    show_bubble(room)
+
+
+def exit_room(room):
+    room.minimized = False
+    hide_bubble()
+    try:
+        if room.my_seat is not None:
+            room.leave_mic()
+    except Exception:
+        pass
+    try:
+        if getattr(room, "voice", None) is not None:
+            room.voice.leave()
+    except Exception:
+        pass
+    M.app().go("home", "right")
+
+
+_BUBBLE = [None]
+
+
+def show_bubble(room):
+    """Small round room bubble on every screen: tap to go back into the room."""
+    import look2
+    from ui import round_bg
+    hide_bubble()
+    b = look2.Tap(size_hint=(None, None), size=(dp(62), dp(62)))
+    b.pos = (Window.width - dp(74), Window.height * 0.30)
+    round_bg(b, (0.55, 0.25, 0.95, 1), dp(31), line=look2.GOLD)
+    b.add_widget(Image(source=A + "logo.png" if __import__("os").path.exists(A + "logo.png") else A + "avatar.png"))
+    b.bind(on_release=lambda *a: (hide_bubble(), setattr(room, "minimized", False), M.app().go("room")))
+    Window.add_widget(b)
+    _BUBBLE[0] = b
+
+
+def hide_bubble():
+    if _BUBBLE[0] is not None:
+        try:
+            Window.remove_widget(_BUBBLE[0])
+        except Exception:
+            pass
+        _BUBBLE[0] = None

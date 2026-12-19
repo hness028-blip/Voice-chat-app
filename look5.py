@@ -89,6 +89,16 @@ def charm_lv(s):
 
 # ---------------------------------------------------------------- small chips
 def chip(text, color, size=10, text_color=(1, 1, 1)):
+    """Roles use the shiny gold-framed badge pictures (assets/rb_*.png); other text a pill."""
+    import os
+    p = A + "rb_%s.png" % text.lower().replace(" ", "_")
+    if os.path.exists(p):
+        try:
+            import json
+            ratio = json.load(open(A + "rb_sizes.json")).get(text.lower().replace(" ", "_"), 3.4)
+        except Exception:
+            ratio = 3.4
+        return Image(source=p, size_hint=(None, None), size=(dp(22) * ratio, dp(22)), fit_mode="contain")
     import look2
     return look2.pill(text, color, size=size, text_color=text_color)
 
@@ -108,39 +118,72 @@ def lv_chip(kind, lv):
     return p
 
 
-def role_chips(uid, role="", svip=0, family=""):
+ROLE_ORDER = ["Reseller", "BD", "Agency", "Agent", "Host", "CS", "Admin", "Manager", "Supervisor",
+              "Super Admin", "Official"]
+ROLE_COL = {"Reseller": (0.85, 0.45, 0.10), "BD": (0.75, 0.20, 0.15), "Agency": (0.60, 0.10, 0.25),
+            "Agent": (0.20, 0.45, 0.75), "Host": (0.85, 0.30, 0.55), "CS": (0.15, 0.55, 0.45),
+            "Admin": (0.30, 0.35, 0.80), "Manager": (0.45, 0.25, 0.70), "Supervisor": (0.45, 0.20, 0.75),
+            "Super Admin": (0.75, 0.55, 0.05), "Official": (0.10, 0.45, 0.85)}
+
+
+def _svip_img(lv):
+    return Image(source=A + "svip%d.png" % max(1, min(8, int(lv))), size_hint=(None, None),
+                 size=(dp(62), dp(22)), fit_mode="contain")
+
+
+def _roles_sorted(roles):
+    roles = [r for r in roles if r]
+    return sorted(set(roles), key=lambda r: ROLE_ORDER.index(r) if r in ROLE_ORDER else 99)
+
+
+def role_chips(uid, role="", svip=0, family="", roles=None):
+    """Badge order: special ID, SVIP, VIP/levels, family, then roles
+    (Reseller, BD, Agency, Agent, ... Supervisor, Super Admin)."""
     out = []
+    if is_owner_id(uid):
+        out.append(chip("ID %s" % uid, (0.85, 0.62, 0.05)))
+    if svip:
+        out.append(_svip_img(svip))
+    if family:
+        out.append(chip(family[:10], (0.20, 0.50, 0.80)))
     if is_owner_id(uid):
         out += [chip("OWNER", (0.80, 0.08, 0.08)), chip("CEO", (0.85, 0.58, 0.05)),
                 chip("Official", (0.10, 0.45, 0.85))]
-    elif role:
-        out.append(chip(role, (0.35, 0.30, 0.65)))
-    if svip:
-        im = Image(source=A + "svip%d.png" % max(1, min(8, int(svip))), size_hint=(None, None),
-                   size=(dp(62), dp(22)), fit_mode="contain")
-        out.append(im)
-    if family:
-        out.append(chip(family[:10], (0.20, 0.50, 0.80)))
+    for r in _roles_sorted([role] + list(roles or [])):
+        out.append(chip(r, ROLE_COL.get(r, (0.35, 0.30, 0.65))))
     return out
 
 
 def chips_row(items, height=dp(22)):
-    row = BoxLayout(size_hint_y=None, height=height, spacing=dp(4))
+    """Badges wrap onto more lines instead of running off the screen."""
+    from kivy.uix.stacklayout import StackLayout
+    row = StackLayout(size_hint_y=None, spacing=dp(4), orientation="lr-tb")
     for w in items:
+        if w.size_hint_x is not None:
+            w.size_hint_x = None
+            w.width = max(getattr(w, "width", dp(60)), dp(40))
+        w.size_hint_y = None
+        w.height = height
         row.add_widget(w)
-    row.add_widget(Widget())
+    row.bind(minimum_height=row.setter("height"))
+    row.height = height
     return row
 
 
 def my_chips(s):
-    items = role_chips(s["uid"], s.d.get("role", ""), 0, "")
-    items += [vip_badge(vip_lv(s)), lv_chip("w", wealth_lv(s)), lv_chip("c", charm_lv(s))]
     lv = s.svip()
+    items = []
+    if is_owner_id(s["uid"]):
+        items.append(chip("ID %s" % s["uid"], (0.85, 0.62, 0.05)))
     if lv:
-        items.append(Image(source=A + "svip%d.png" % min(8, lv), size_hint=(None, None),
-                           size=(dp(62), dp(22)), fit_mode="contain"))
+        items.append(_svip_img(lv))
+    items += [vip_badge(vip_lv(s)), lv_chip("w", wealth_lv(s)), lv_chip("c", charm_lv(s))]
     if s.d.get("family"):
         items.append(chip(s.d["family"][:10], (0.20, 0.50, 0.80)))
+    if is_owner_id(s["uid"]):
+        items += [chip("OWNER", (0.80, 0.08, 0.08)), chip("CEO", (0.85, 0.58, 0.05))]
+    for r in _roles_sorted([s.d.get("role", "")] + list(s.d.get("roles", []) or [])):
+        items.append(chip(r, ROLE_COL.get(r, (0.35, 0.30, 0.65))))
     return items
 
 

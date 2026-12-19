@@ -162,9 +162,11 @@ class Seat(BoxLayout):
         self.add_widget(pill)
 
     def _skin(self, on):
-        sk = app().store.d.get("seat_skin", "armchair")
+        sk = app().store.d.get("seat_skin", "glassmic")
         if sk == "gold":
-            sk = "armchair"          # new default empty seat: his gold armchair
+            sk = "glassmic"          # default empty seat: glass mic circle (like the big apps)
+        if not on and getattr(self, "n", 0) == 1:
+            sk = "throne"            # seat NO.1 = the host's royal throne
         return A + "seatskin_%s%s.png" % (sk, "_on" if on else "")
 
     def refresh_skin(self):
@@ -395,6 +397,8 @@ class RoomScreen(Screen):
                 st.halo.angle = (st.halo.angle - 2) % 360
 
     def on_leave(self, *a):
+        if getattr(self, "minimized", False):
+            return                       # minimized: stay on mic, voice keeps running
         Clock.unschedule(self.spin_halos)
         Clock.unschedule(self.bot_tick)
         Clock.unschedule(self.voice_tick)
