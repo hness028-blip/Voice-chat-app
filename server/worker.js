@@ -27,6 +27,12 @@ return Object.assign({}, DEFAULTS, s || {});
 }
 export default {
 async fetch(req, env) {
+try { return await handle(req, env); }
+catch (e) { return json({ error: "server: " + e.message }, 200); }
+}
+};
+async function handle(req, env) {
+{
 const url = new URL(req.url);
 const p = url.pathname.replace(/\/+$/, "");
 if (req.method === "OPTIONS") return json({});
@@ -41,6 +47,7 @@ const key = "user:" + uid;
 const u = (await env.VC_KV.get(key, "json")) || { created: Date.now(), grant: 0 };
 const add = u.grant || 0;
 const take = u.take || 0;
+const old = JSON.stringify([u.name, u.svip, u.coins, u.blocked]), oldLast = u.last || 0;
 let nm = String(body.name || u.name || "").slice(0, 30);
 let denied = false;
 if (reservedName(nm)) {
@@ -55,7 +62,10 @@ u.take = 0;
 if (add) u.granted = (u.granted || 0) + add;
 if (take) u.taken = (u.taken || 0) + take;
 if (body.coins !== undefined) u.coins = body.coins;
-await env.VC_KV.put(key, JSON.stringify(u));
+// free KV = 1000 writes a day: save only on a change, coins sent/taken, or every 15 min
+if (add || take || old !== JSON.stringify([u.name, u.svip, u.coins, u.blocked]) || Date.now() - oldLast > 900000)
+await env.VC_KV.put(key, JSON.stringify(u)).catch(() => {});
+else u.last = oldLast;
 const s = await getSettings(env);
 return json({
 blocked: !!u.blocked, reason: u.reason || "", add_coins: add, take_coins: take,
@@ -373,8 +383,8 @@ return json(await getSettings(env));
 }
 }
 return json({ error: "not found" }, 404);
-},
-};
+}
+}
 const ADMIN_URL = "https://raw.githubusercontent.com/hness028-blip/Voice-chat-app/main/server/admin.html";
 async function adminPage() {
 let html = "<h2>Admin page load nahi hua. Thori der baad dobara kholein.</h2>";
