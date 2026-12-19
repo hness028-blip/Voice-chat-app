@@ -61,7 +61,8 @@ def start_login(on_done=None):
 
     def poll(dt):
         st["n"] += 1
-        if st["n"] > 90:                       # 3 minutes
+        if st["n"] > 90:                       # 3 minutes: not done, ask again
+            Clock.schedule_once(lambda d: login_sheet(), 0.2)
             return False
 
         def run():
@@ -115,7 +116,8 @@ def login_sheet(force=False):
     s = App.get_running_app().store
     if logged_in(s) and not force:
         return
-    mv = ModalView(size_hint=(0.9, None), height=dp(330), auto_dismiss=True,
+    # no ID without Google / phone login: the sheet can't be closed or skipped
+    mv = ModalView(size_hint=(0.9, None), height=dp(300), auto_dismiss=False,
                    background="", background_color=(0, 0, 0, 0.55))
     box = BoxLayout(orientation="vertical", padding=(dp(18), dp(16)), spacing=dp(12))
     round_bg(box, (1.0, 0.96, 0.92, 1), dp(26))
@@ -129,9 +131,11 @@ def login_sheet(force=False):
         b.add_widget(Text("[b]%s[/b]" % t, 17, tc, halign="center"))
         b.bind(on_release=lambda *a: fn())
         box.add_widget(b)
-    btn("Continue with Google", (1, 1, 1, 1), (0.2, 0.2, 0.2), lambda: (mv.dismiss(), start_login()))
-    btn("Continue with phone number", (0.95, 0.45, 0.10, 1), (1, 1, 1), lambda: (mv.dismiss(), start_login()))
-    btn("Later", (0.90, 0.86, 0.82, 1), (0.4, 0.35, 0.3), lambda: mv.dismiss())
+    def go():
+        mv.dismiss()
+        start_login()
+    btn("Continue with Google", (1, 1, 1, 1), (0.2, 0.2, 0.2), go)
+    btn("Continue with phone number", (0.95, 0.45, 0.10, 1), (1, 1, 1), go)
     mv.add_widget(box)
     mv.open()
 
