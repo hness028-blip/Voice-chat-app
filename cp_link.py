@@ -96,7 +96,7 @@ def _tick(room, dt):
             g.add(Line(points=pts, width=dp(1.2)))
             mx, my = ax + dx / 2, ay + dy / 2
             if kind in ("couple", "love", "Love", "Couple"):
-                # Love CP: his moving winged ruby heart between the two mics
+                # Love CP: heartbeat line + two glossy red hearts that glow like crystal
                 _heart_img(room, grid, len(used), mx, my, t)
                 used.append(1)
                 continue
@@ -138,14 +138,14 @@ def _heart_img(room, grid, i, mx, my, t):
     if layer is None:
         return
     while len(imgs) <= i:
-        im = Image(source="assets/cp_heart_wings.zip", anim_delay=1 / 12.0, size_hint=(None, None),
-                   size=(dp(76), dp(45)), fit_mode="contain")
+        im = Image(source="assets/cp_love_beat.zip", anim_delay=1 / 10.0, size_hint=(None, None),
+                   size=(dp(84), dp(63)), fit_mode="contain")
         layer.add_widget(im)
         imgs.append(im)
     im = imgs[i]
     im.opacity = 1
-    w = dp(76) + dp(4) * abs(math.sin(t * 2 * math.pi))
-    im.size = (w, w * 0.59)
+    w = dp(84)                                 # his heartbeat CP: glossy red hearts, crystal glow
+    im.size = (w, w * 0.75)
     wx, wy = grid.to_window(mx, my)
     im.center = layer.to_widget(wx, wy)
 
