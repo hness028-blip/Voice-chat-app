@@ -60,7 +60,12 @@ def vip_lv(s):
     try:
         if str(s["uid"]) == OWNER_ID:
             return 8
-        return min(8, wealth_lv(s) // 10)   # a new ID starts with no VIP (VIP1 at wealth Lv10)
+        try:
+            import room_rewards
+            paid = room_rewards.vip_from_bought(s)       # VIP by how much gold was bought
+        except Exception:
+            paid = 0
+        return max(paid, min(8, wealth_lv(s) // 10))   # a new ID starts with no VIP (VIP1 at wealth Lv10)
     except Exception:
         return 0
 
@@ -896,6 +901,7 @@ class MeTab(BoxLayout):
                 ("ic_msg", "Feedback & Help", lambda: feedback()),
                 ("ic_edit", "Settings", lambda: a.open_named("settings")),
                 ("rw_chest", "Bag", lambda: a.open_named("bag")),
+                ("rw_chest", "Rewards (buying + room)", lambda: __import__("room_rewards").open_buy_page()),
                 ("rw_gift", "Tasks & Daily reward", lambda: M.social.open_rewards("missions")),
                 ("ach_crown1", "Ranking", lambda: M.social.open_rewards("leaderboard")),
                 ("ic_search", "Find people", lambda: M.social.search_user())]

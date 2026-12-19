@@ -2133,6 +2133,12 @@ class VoiceChatApp(App):
         if add > 0:
             self.store.add(add)
             self.store["recharged"] = self.store["recharged"] + add   # counts for SVIP
+            try:
+                import room_rewards
+                if not self.store.d.get("owner_ok"):
+                    room_rewards.add_bought(self.store, add)     # weekly / monthly rewards + VIP by buying
+            except Exception:
+                pass
             toast("+%s coins added to your ID!" % fmt(add), C.mint)
             self.refresh()
         take = int(r.get("take_coins") or 0)
@@ -2315,6 +2321,13 @@ try:
 except Exception:
     import traceback as _tb7
     print(_tb7.format_exc())
+
+try:
+    import room_rewards  # noqa: E402  (spinning coin -> Room Rewards)
+    room_rewards.install(sys.modules[__name__])
+except Exception:
+    import traceback as _tb9
+    print(_tb9.format_exc())
 
 try:
     import cp_link  # noqa: E402  (heart-line between CP partners on the mic)

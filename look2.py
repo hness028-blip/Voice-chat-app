@@ -414,6 +414,12 @@ def open_gifts(room, target=None):
         if s["family"]:
             s["family_exp"] = s["family_exp"] + total
         s.d["room_exp"] = s.d.get("room_exp", 0) + total
+        try:
+            if room.is_owner():
+                import room_rewards
+                room_rewards.add_revenue(s, total)
+        except Exception:
+            pass
         s.save()
         s.task("gift")
         room.add_line("[b]%s[/b] sent [b]%s[/b] %s x%d" % (
