@@ -804,6 +804,7 @@ def feedback():
                     M.toast("WhatsApp: " + num)
             b.bind(on_release=go)
             box.add_widget(b)
+        mv.open()
         return
     try:
         import room_ui
