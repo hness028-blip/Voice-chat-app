@@ -1153,6 +1153,31 @@ def framed_photo(s, frame, size, pos_hint):
     return fl
 
 
+def _svip_big(nm, k, picname, s):
+    """Big preview of one SVIP privilege on the level's own colours."""
+    import os as _o
+    th = SVIP_THEME[k]
+    mv = ModalView(size_hint=(0.86, None), height=dp(380), background="", background_color=(0, 0, 0, 0.8))
+    box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(8))
+    round_bg(box, (th[0] * 0.7, th[1] * 0.7, th[2] * 0.7, 1), dp(22), line=GOLD)
+    box.add_widget(Text("[b]%s - SVIP%d[/b]" % (nm, k), 18, GOLD, halign="center", size_hint_y=None, height=dp(30)))
+    if nm == "Color name":
+        box.add_widget(Text("[b]%s[/b]" % s["name"], 34, SVIP_NAMECOL[k], halign="center",
+                            outline_width=2, outline_color=(0, 0, 0, 0.7)))
+    elif nm == "Frame":
+        fl = FloatLayout()
+        fl.add_widget(framed_photo(s, "pulse_svip%d" % k, dp(250), {"center_x": 0.5, "center_y": 0.5}))
+        box.add_widget(fl)
+    else:
+        z = A + (picname or "") + ".zip"
+        box.add_widget(Image(source=z if _o.path.exists(z) else A + (picname or "") + ".png",
+                             anim_delay=1 / 12.0, fit_mode="contain"))
+    box.add_widget(Text("Tap to close", 12, (0.8, 0.8, 0.8), halign="center", size_hint_y=None, height=dp(20)))
+    box.bind(on_touch_up=lambda *a: mv.dismiss())
+    mv.add_widget(box)
+    mv.open()
+
+
 def open_svip_page(start=None):
     import time
     s = M.app().store
@@ -1166,11 +1191,24 @@ def open_svip_page(start=None):
         bgr = Rectangle()
         glow = Color(1, 1, 1, 0.18)
         ge = Ellipse()
+        Color(0, 0, 0, 0.35)
+        cl_l = Rectangle()
+        cl_r = Rectangle()
+        Color(1, 0.92, 0.7, 0.55)
+        import random as _rd
+        _rr = _rd.Random(7)
+        stars = [(_rr.random(), 0.45 + _rr.random() * 0.55, Ellipse()) for _i in range(36)]
 
     def upd_bg(*a):
         bgr.pos, bgr.size = root.pos, root.size
         ge.pos = (root.center_x - root.width * 0.6, root.top - root.height * 0.55)
         ge.size = (root.width * 1.2, root.height * 0.5)
+        cl_l.pos, cl_l.size = (root.x, root.top - root.height * 0.45), (root.width * 0.12, root.height * 0.45)
+        cl_r.pos, cl_r.size = (root.right - root.width * 0.12, root.top - root.height * 0.45), (root.width * 0.12, root.height * 0.45)
+        for fx, fy, e in stars:
+            r = dp(1.2) + (fx * 7 % 1) * dp(2)
+            e.pos = (root.x + fx * root.width - r, root.y + fy * root.height - r)
+            e.size = (2 * r, 2 * r)
     root.bind(pos=upd_bg, size=upd_bg)
     body = BoxLayout(orientation="vertical", size_hint=(1, 1), pos_hint={"x": 0, "y": 0})
     root.add_widget(body)
@@ -1218,7 +1256,7 @@ def open_svip_page(start=None):
             t.color = rgba((1, 0.92, 0.6) if i + 1 == k else (0.85, 0.65, 0.25))
         col.clear_widgets()
         # avatar with this level's frame on a podium, name in the level colour
-        stage = FloatLayout(size_hint_y=None, height=dp(250))
+        stage = FloatLayout(size_hint_y=None, height=dp(310))
         pod = Widget(size_hint=(0.8, None), height=dp(40), pos_hint={"center_x": 0.5, "y": 0.0})
         with pod.canvas:
             Color(0.15, 0.12, 0.10, 1)
@@ -1231,7 +1269,7 @@ def open_svip_page(start=None):
                                      setattr(pl, "ellipse", (w.x, w.y, w.width, w.height))))
         stage.add_widget(pod)
         frame = "pulse_svip%d" % k          # the real moving SVIP crown frame (not the old VIP-looking picture)
-        stage.add_widget(framed_photo(s, frame, dp(190), {"center_x": 0.5, "center_y": 0.6}))
+        stage.add_widget(framed_photo(s, frame, dp(245), {"center_x": 0.5, "center_y": 0.6}))
         stage.add_widget(Image(source=A + "svip%d.png" % k, size_hint=(None, None),
                                size=(dp(120), dp(56)), pos_hint={"center_x": 0.5, "center_y": 0.26}))
         stage.add_widget(Text("[b]%s[/b]" % s["name"], 26, SVIP_NAMECOL[k], halign="center",
@@ -1241,7 +1279,7 @@ def open_svip_page(start=None):
         col.add_widget(stage)
         col.add_widget(Text("[b]~  SVIP Privileges  ~[/b]", 20, GOLD, halign="center",
                             size_hint_y=None, height=dp(30)))
-        g = GridLayout(cols=3, spacing=dp(8), size_hint_y=None, height=dp(250))
+        g = GridLayout(cols=3, spacing=dp(10), size_hint_y=None, height=dp(290))
         pics = {"Color name": None, "Frame": "frame_" + frame, "Entry effect": "entry_svip%d" % k,
                 "Exclusive page": "vehicle_%d" % min(k, 6), "Bubble": "bubble_svip%d" % k,
                 "Mic Wave": "seatskin_svip%d" % k}
@@ -1257,7 +1295,10 @@ def open_svip_page(start=None):
                 c.add_widget(Image(source=_zz if _os2.path.exists(_zz) else A + pics[nm] + ".png", anim_delay=1 / 12.0))
             lb = Text("[b]%s[/b]" % nm, 13, (1, 0.95, 0.8), halign="center",
                       size_hint_y=None, height=dp(22))
+            round_bg(lb, (0, 0, 0, 0.45), dp(6))
             c.add_widget(lb)
+            # tap a privilege card to see it big, in this level's colours
+            c.bind(on_touch_up=lambda w, tt, nm=nm, k=k: w.collide_point(*tt.pos) and _svip_big(nm, k, pics.get(nm), s))
             g.add_widget(c)
         col.add_widget(g)
         have = sum(1 for nm, need in SVIP_LIST if k >= need)
