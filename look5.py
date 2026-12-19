@@ -901,9 +901,17 @@ def install(main):
                 tags.append("[color=ffd36a][b]SVIP%d[/b][/color]" % s.svip())
             tags.append("[color=b9a6ff]Lv.%d[/color]" % wealth_lv(s))
             self.add_line("%s [b]%s[/b] entered the room" % (" ".join(tags), s["name"]))
+            enter_slide(self, s["name"], wealth_lv(s), s.svip(), is_owner_id(s["uid"]), "entered")
         except Exception:
             traceback.print_exc()
     RS.open_room = open_room
+
+    # leaving: a chat line + a small slide so everyone sees who left
+    old_leave_mic = RS.leave_mic
+
+    def leave_mic(self, *a, **kw):
+        old_leave_mic(self, *a, **kw)
+    RS.leave_mic = leave_mic
 
     # Room:ID tap -> copied
     try:
@@ -946,3 +954,68 @@ def install(main):
         except Exception:
             traceback.print_exc()
     Clock.schedule_once(retry, 4)
+
+
+
+# ---------------------------------------------------------------- entry / exit slide
+def slide_tier(lv, svip=0, owner=False):
+    """Bigger, shinier slide as the level goes up: (height dp, colours, border, glow)."""
+    if owner:
+        return 54, ((0.85, 0.10, 0.12, 0.95), (0.45, 0.02, 0.05, 0.95)), (1.0, 0.82, 0.30, 1), True
+    t = max((lv - 20) // 10 + 1, svip)
+    tiers = [
+        (34, ((0.25, 0.30, 0.45, 0.85), (0.12, 0.14, 0.24, 0.85)), (0.7, 0.75, 0.9, 1), False),
+        (38, ((0.20, 0.45, 0.80, 0.90), (0.08, 0.20, 0.45, 0.90)), (0.6, 0.85, 1.0, 1), False),
+        (42, ((0.45, 0.25, 0.80, 0.92), (0.20, 0.08, 0.45, 0.92)), (0.85, 0.70, 1.0, 1), True),
+        (46, ((0.80, 0.30, 0.55, 0.94), (0.40, 0.08, 0.25, 0.94)), (1.0, 0.75, 0.85, 1), True),
+        (50, ((0.90, 0.60, 0.10, 0.95), (0.50, 0.25, 0.02, 0.95)), (1.0, 0.90, 0.50, 1), True),
+    ]
+    return tiers[min(len(tiers) - 1, t // 2)]
+
+
+def enter_slide(room, name, lv, svip=0, owner=False, what="entered"):
+    """A banner slides in from the right under the header: who entered / left the room.
+    Only from level 20 up (and always for the owner); higher level = bigger, shinier slide."""
+    if not owner and lv < 20:
+        return
+    try:
+        from kivy.graphics import Color, RoundedRectangle, Line
+        u = ui()
+        h, cols, border, glow = slide_tier(lv, svip, owner)
+        H = dp(h)
+        W = Window.width
+        bar = BoxLayout(size_hint=(None, None), size=(W * 0.86, H), padding=(dp(10), 0), spacing=dp(6))
+        with bar.canvas.before:
+            if glow:
+                Color(border[0], border[1], border[2], 0.35)
+                g = RoundedRectangle(radius=[H / 2])
+            Color(*cols[0])
+            r1 = RoundedRectangle(radius=[H / 2])
+            Color(*cols[1])
+            r2 = RoundedRectangle(radius=[H / 2])
+            Color(*border)
+            ln = Line(width=dp(1.4))
+
+        def lay(*a):
+            if glow:
+                g.pos = (bar.x - dp(4), bar.y - dp(4))
+                g.size = (bar.width + dp(8), bar.height + dp(8))
+            r1.pos, r1.size = bar.pos, bar.size
+            r2.pos, r2.size = bar.pos, (bar.width, bar.height / 2)
+            ln.rounded_rectangle = (bar.x, bar.y, bar.width, bar.height, H / 2)
+        bar.bind(pos=lay, size=lay)
+        tag = "[color=ff6b6b]OWNER[/color] " if owner else ""
+        tag += ("[color=ffd36a]SVIP%d[/color] " % svip) if svip else ""
+        tag += "[color=d8c8ff]Lv.%d[/color]" % lv
+        bar.add_widget(u.Text("%s  [b]%s[/b]  %s the room" % (tag, name, what), 12 + min(4, h // 12 - 2),
+                              (1, 1, 1), wrap=False, shorten=True))
+        fx = getattr(room, "fx", None) or room
+        y = Window.height * 0.62
+        bar.pos = (W, y)
+        fx.add_widget(bar)
+        an = (Animation(x=W * 0.07, d=0.45, t="out_cubic") + Animation(d=2.2) +
+              Animation(x=-W, d=0.45, t="in_cubic"))
+        an.bind(on_complete=lambda *a: bar.parent and bar.parent.remove_widget(bar))
+        an.start(bar)
+    except Exception:
+        traceback.print_exc()

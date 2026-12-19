@@ -382,6 +382,13 @@ def exit_room(room):
     room.minimized = False
     hide_bubble()
     try:
+        st = M.app().store
+        import look5
+        room.add_line("[b]%s[/b] left the room" % st["name"])
+        look5.enter_slide(room, st["name"], look5.wealth_lv(st), st.svip(), look5.is_owner_id(st["uid"]), "left")
+    except Exception:
+        pass
+    try:
         if room.my_seat is not None:
             room.leave_mic()
     except Exception:

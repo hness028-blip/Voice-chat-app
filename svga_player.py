@@ -218,7 +218,7 @@ class SvgaView(Widget):
                 col = Color(1, 1, 1, 0)
                 mi = MatrixInstruction()
                 rect = Rectangle(texture=tex, size=(1, 1),
-                                 tex_coords=(0, 1, 1, 1, 1, 0, 0, 0))
+                                 tex_coords=(0, 0, 1, 0, 1, 1, 0, 1))   # loaded textures are already flipped
                 PopMatrix()
                 self.items.append((frames, col, mi, rect, tex is not None))
             PopMatrix()

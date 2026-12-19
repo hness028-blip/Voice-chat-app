@@ -83,12 +83,32 @@ def gift3d(fx, source, size, center, thickness=7, spins=1.0, big=False, duration
     fx.add_widget(t)
     pop = (Animation(zoom=1.18, angle=6, d=0.45, t="out_back") +
            Animation(zoom=1.0, angle=0, d=0.2, t="in_out_sine"))
-    turn = Animation(ry=math.pi * 2 * spins, d=1.3 if not big else 1.8, t="in_out_cubic")
-    sway = (Animation(zoom=1.06, d=0.3, t="in_out_sine") + Animation(zoom=1.0, d=0.3, t="in_out_sine"))
-    seq = pop + turn + sway + Animation(d=0.35) + \
-        Animation(y=center[1] + W * 1.4, zoom=0.4, opacity=0, d=0.7, t="in_quad")
+    # no more flat picture flipping: it floats, rocks gently, breathes and sparkles
+    y0 = t.y
+    bob = (Animation(y=y0 + dp(16), angle=-5, zoom=1.07, d=0.55, t="in_out_sine") +
+           Animation(y=y0, angle=5, zoom=1.0, d=0.55, t="in_out_sine"))
+    float_ = bob + bob + (Animation(y=y0 + dp(10), angle=0, zoom=1.05, d=0.4, t="in_out_sine"))
+    seq = pop + float_ + Animation(d=0.2) + \
+        Animation(y=center[1] + W * 1.2, zoom=0.5, opacity=0, d=0.6, t="in_quad")
     seq.start(t)
+    sparkles(fx, center, W)
     return t
+
+
+def sparkles(fx, center, w, n=14):
+    """Little stars that twinkle around the gift while it floats."""
+    import random
+    for i in range(n):
+        st = Image(source=A + "star.png" if __import__("os").path.exists(A + "star.png") else A + "halo.png",
+                   size_hint=(None, None), size=(dp(14), dp(14)), opacity=0, color=(1, 0.95, 0.7, 1))
+        st.center = (center[0] + random.uniform(-0.6, 0.6) * w, center[1] + random.uniform(-0.5, 0.6) * w)
+        fx.add_widget(st)
+        dl = random.uniform(0.3, 2.4)
+        big = dp(random.uniform(12, 26))
+        a = (Animation(d=dl) + Animation(opacity=1, size=(big, big), d=0.25, t="out_quad") +
+             Animation(opacity=0, size=(dp(6), dp(6)), d=0.45, t="in_quad"))
+        a.bind(on_complete=lambda *x, st=st: st.parent and st.parent.remove_widget(st))
+        a.start(st)
 
 
 def _follow(t):
