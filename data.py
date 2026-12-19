@@ -61,22 +61,15 @@ LUCKY_GIFTS = [
 ]
 
 # Avatar frames: id, name, price in coins, SVIP level needed (0 = anyone)
+# only the good-looking frames are sold (the flat ring ones, the cut-off "reflection" ones and the
+# VIP crest ones that covered the face were taken out on 2026-12-19)
 FRAMES = [
-    ("silver", "Silver", 5000, 0),
-    ("gold", "Gold", 20000, 0),
-    ("emerald", "Emerald", 50000, 2),
-    ("ocean", "Ocean Wings", 100000, 4),
-    ("fire", "Fire", 200000, 5),
-    ("royal", "Royal Crown", 300000, 6),
-    ("p_gold", "Gold Wreath", 30000, 0),
-    ("p_ice", "Ice Crown", 50000, 0),
-    ("p_purple", "Purple Crown", 50000, 0),
     ("p_dragon", "Golden Dragon", 120000, 0),
     ("blackdragon", "Black Dragon", 150000, 0),
     ("icephoenix", "Ice Phoenix", 150000, 0),
     ("emerald2", "Emerald Crown", 90000, 0),
     ("whitecrown", "White-Gold Crown", 200000, 0),
-] + [("svip%d" % n, "VIP%d Frame" % n, 0, n) for n in range(1, 9)]   # free for that SVIP level
+]
 
 # Animated (GIF) gifts - only SVIP6 and up can send them
 GIF_SVIP = 6

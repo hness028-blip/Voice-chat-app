@@ -981,7 +981,7 @@ class MeTab(BoxLayout):
         av.add_widget(ring)
         av.add_widget(pic)
         frm = None
-        fr_id = s.d.get("frame") or ("svip%d" % min(lv, 8) if lv else "")
+        fr_id = s.d.get("frame") or ""          # no crest frame over the face by default
         if fr_id:
             pic.size = (dp(62), dp(62))
             frm = Image(source=A + ("frame_%s.zip" if str(fr_id).startswith("pulse_") else "frame_%s.png") % fr_id, size_hint=(None, None),
